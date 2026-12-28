@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>Claude Prompt Library</title>
+<title>Prompt Library</title>
 <script>
   // Set the theme before first paint so the page never flashes the wrong colours.
   (function () {
@@ -31,6 +31,12 @@
     --danger: #b3261e;
     --backdrop: rgb(15 25 20 / .45);
     --shadow: 0 6px 20px rgb(20 40 30 / .08);
+    --claude: #8c3d1c;     --claude-bg: #fbe8de;
+    --chatgpt: #1d6130;    --chatgpt-bg: #dff2e2;
+    --gemini: #3346b0;     --gemini-bg: #e5e8fd;
+    --muse: #7d2a80;       --muse-bg: #f7e3f7;
+    --perplexity: #0b586c; --perplexity-bg: #d8f0f6;
+    --general: #4b5651;    --general-bg: #e8ecea;
     --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   }
@@ -49,6 +55,12 @@
     --danger: #ff9b91;
     --backdrop: rgb(0 0 0 / .65);
     --shadow: 0 6px 20px rgb(0 0 0 / .35);
+    --claude: #f5b08f;     --claude-bg: #43271b;
+    --chatgpt: #9bdba8;    --chatgpt-bg: #1d3a25;
+    --gemini: #b4c0ff;     --gemini-bg: #272e54;
+    --muse: #eab0ec;       --muse-bg: #42234a;
+    --perplexity: #8fd6ea; --perplexity-bg: #143a47;
+    --general: #c2ccc7;    --general-bg: #2c3732;
   }
 
   /* ---------- Base ---------- */
@@ -103,8 +115,8 @@
   #search::placeholder, .field ::placeholder { color: var(--muted); opacity: 1; }
 
   .search-row { display: flex; gap: 8px; }
-  #source {
-    flex: none; width: 200px; padding: 0 12px;
+  .search-row select {
+    flex: none; width: 172px; padding: 0 12px;
     border: 1px solid var(--border-strong); border-radius: 12px;
     background: var(--surface); font-size: 15px;
   }
@@ -134,6 +146,35 @@
   }
   .card:hover { border-color: var(--border-strong); box-shadow: var(--shadow); }
   .category { font-size: 13px; color: var(--accent); font-weight: 550; overflow-wrap: anywhere; }
+  .labels { display: flex; flex-wrap: wrap; align-items: center; row-gap: 4px; }
+  [data-platform="Claude"] { --tone: var(--claude); --tint: var(--claude-bg); }
+  [data-platform="ChatGPT"] { --tone: var(--chatgpt); --tint: var(--chatgpt-bg); }
+  [data-platform="Gemini"] { --tone: var(--gemini); --tint: var(--gemini-bg); }
+  [data-platform="Muse"] { --tone: var(--muse); --tint: var(--muse-bg); }
+  [data-platform="Perplexity"] { --tone: var(--perplexity); --tint: var(--perplexity-bg); }
+  [data-platform="General"] { --tone: var(--general); --tint: var(--general-bg); }
+  .badge {
+    margin-right: 8px; padding: 2px 9px; border-radius: 6px;
+    background: var(--tint); color: var(--tone); font-size: 13px; font-weight: 600;
+  }
+  .platforms { margin-bottom: 0; }
+  .platforms .pill { color: var(--text); font-weight: 550; }
+  .platforms .pill[aria-pressed="true"] { color: var(--bg); }
+  .platforms .pill[data-platform]::before {
+    content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 7px;
+    border-radius: 50%; background: var(--tone);
+  }
+  .platforms .pill[data-platform][aria-pressed="true"] {
+    background: var(--tint); border-color: var(--tone); color: var(--tone);
+  }
+  .platforms + .pills { margin-top: 12px; }
+  .usage { margin-top: auto; padding-top: 14px; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .log {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px;
+    margin: 20px 0 0; padding-top: 16px; border-top: 1px solid var(--border); font-size: 14px;
+  }
+  .log dt { color: var(--muted); font-size: 13px; }
+  .log dd { margin: 0; }
   .origin { font-size: 13px; color: var(--muted); }
   .origin::before { content: "\00b7"; margin: 0 6px; }
   .more { text-align: center; padding-bottom: 64px; }
@@ -153,7 +194,7 @@
     -webkit-line-clamp: 2; line-clamp: 2;
     margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border);
   }
-  .card-actions { display: flex; align-items: center; gap: 4px; margin-top: auto; padding-top: 16px; }
+  .card-actions { display: flex; align-items: center; gap: 4px; padding-top: 12px; }
   .card-actions .btn { position: relative; z-index: 1; }
   .card-actions .copy { margin-right: auto; }
 
@@ -191,10 +232,11 @@
   .field { margin-bottom: 18px; }
   .field label { display: block; margin-bottom: 6px; font-size: 14px; font-weight: 550; }
   .field .optional { color: var(--muted); font-weight: 400; }
-  .field input, .field textarea {
+  .field input, .field select, .field textarea {
     display: block; width: 100%; padding: 10px 12px;
     border: 1px solid var(--border-strong); border-radius: 8px; background: var(--bg);
   }
+  .field select { height: 46px; }
   .field textarea { resize: vertical; line-height: 1.55; }
   #f-content { min-height: 200px; font-family: var(--mono); font-size: 14px; }
   .suggestions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
@@ -223,8 +265,10 @@
     .panel-head { padding-left: 18px; }
     .panel-body { padding-left: 18px; padding-right: 18px; }
     .panel-foot { padding: 12px 18px; }
-    .search-row { flex-direction: column; }
-    #source { width: 100%; height: 44px; font-size: 16px; }
+    .search-row { flex-wrap: wrap; }
+    .search-row select { flex: 1; width: 0; height: 44px; font-size: 16px; }
+    .main-pills.platforms { margin-bottom: 0; }
+    .platforms + .pills { margin-top: 4px; }
     .main-pills { flex-wrap: nowrap; overflow-x: auto; margin: 12px -16px 20px; padding: 4px 16px; }
     .main-pills .pill { flex: none; }
     #f-content { font-size: 16px; } /* 16px stops iOS zooming in on focus */
@@ -236,7 +280,7 @@
 
 <header>
   <div class="wrap">
-    <h1>Claude Prompt Library</h1>
+    <h1>Prompt Library</h1>
     <div class="header-actions">
       <button class="btn" id="import-btn" type="button">Import<span class="sr-only"> from JSON</span></button>
       <button class="btn" id="export-btn" type="button">Export<span class="sr-only"> to JSON</span></button>
@@ -254,10 +298,18 @@
 <main class="wrap">
   <div class="search-row">
   <label class="sr-only" for="search">Search prompts</label>
-  <input type="search" id="search" placeholder="Search titles, prompts and tags" autocomplete="off" spellcheck="false">
+  <input type="search" id="search" placeholder="Search prompts, tags, notes and platforms" autocomplete="off" spellcheck="false">
   <label class="sr-only" for="source">Filter by source</label>
   <select id="source"></select>
+  <label class="sr-only" for="sort">Sort by</label>
+  <select id="sort">
+    <option value="newest">Newest first</option>
+    <option value="recent">Recently used</option>
+    <option value="most">Most used</option>
+    <option value="alpha">Alphabetical</option>
+  </select>
   </div>
+  <div class="pills main-pills platforms" id="platforms" role="group" aria-label="Filter by AI platform"></div>
   <div class="pills main-pills" id="pills" role="group" aria-label="Filter by category"></div>
   <p class="sr-only" id="result-count" role="status"></p>
 
@@ -275,7 +327,7 @@
   <div class="panel">
     <div class="panel-head">
       <div>
-        <span class="category" id="view-category"></span><a class="origin" id="view-source" target="_blank" rel="noopener noreferrer"></a>
+        <div class="labels"><span class="badge" id="view-platform"></span><span class="category" id="view-category"></span><a class="origin" id="view-source" target="_blank" rel="noopener noreferrer"></a></div>
         <h2 id="view-title"></h2>
       </div>
       <button class="btn quiet" id="view-close" type="button">Close</button>
@@ -283,9 +335,10 @@
     <div class="panel-body" tabindex="-1">
       <pre class="full-text" id="view-content"></pre>
       <div class="view-notes" id="view-notes">
-        <h3>Notes</h3>
+        <h3>Outcome / Notes</h3>
         <p id="view-notes-text"></p>
       </div>
+      <dl class="log" id="view-log"></dl>
     </div>
     <div class="panel-foot">
       <button class="btn primary copy push" id="view-copy" type="button">Copy</button>
@@ -307,6 +360,10 @@
         <input id="f-title" autocomplete="off">
       </div>
       <div class="field">
+        <label for="f-platform">AI platform</label>
+        <select id="f-platform" required></select>
+      </div>
+      <div class="field">
         <label for="f-content">Prompt</label>
         <textarea id="f-content" rows="9"></textarea>
       </div>
@@ -316,8 +373,8 @@
         <div class="suggestions" id="suggestions" role="group" aria-label="Existing categories"></div>
       </div>
       <div class="field">
-        <label for="f-notes">Notes <span class="optional">(optional)</span></label>
-        <textarea id="f-notes" rows="3" placeholder="When to use it, what to swap out"></textarea>
+        <label for="f-notes">Outcome / Notes <span class="optional">(optional)</span></label>
+        <textarea id="f-notes" rows="3" placeholder="How well it worked, what you changed, when to use it"></textarea>
       </div>
       <p class="form-error" id="form-error" role="alert"></p>
     </div>
@@ -342,14 +399,22 @@ const STORAGE_KEY = "promptLibrary.prompts";
 const THEME_KEY = "promptLibrary.theme";
 const HIDDEN_KEY = "promptLibrary.hidden"; // ids of built-in prompts you deleted
 const PAGE_SIZE = 60;
+const USAGE_KEY = "promptLibrary.usage"; // copy counts for built-in prompts
+const SORT_KEY = "promptLibrary.sort";
+const SCHEMA_VERSION = 2; // 2 added platform, createdAt, lastUsedAt and usageCount
 const MINE = "mine";
-const DEFAULT_CATEGORIES = ["Coding", "Writing", "System Prompts", "General"];
+const PLATFORMS = ["Claude", "ChatGPT", "Gemini", "Muse", "Perplexity", "General"];
+const DEFAULT_PLATFORM = "Claude"; // for prompts saved before platforms existed
+const platformLabel = name => (name === "General" ? "All / General" : name);
+const DEFAULT_CATEGORIES = ["Coding", "Research", "Writing", "System Prompts", "General"];
 const FALLBACK_CATEGORY = "General";
 
-// Fixed ids and old timestamps let imports recognise samples and prefer edited copies.
+// One example per platform. Fixed ids and dates let imports recognise samples
+// and prefer edited copies.
+const SAMPLE_DATE = Date.UTC(2026, 11, 27);
 const SAMPLES = [
   {
-    id: "sample-code-review", category: "Coding", title: "Careful code review", updatedAt: 3,
+    id: "sample-code-review", platform: "Claude", category: "Coding", title: "Careful code review",
     content: `Review the code below as a senior engineer who will have to maintain it.
 
 <code>
@@ -365,31 +430,46 @@ For each issue, quote the line, explain what goes wrong with a concrete example,
     notes: "Mention the language version and framework if they matter."
   },
   {
-    id: "sample-tighten", category: "Writing", title: "Tighten a draft, keep my voice", updatedAt: 2,
-    content: `Edit the draft below so it is shorter and clearer without changing how I sound.
+    id: "sample-chatgpt-email", platform: "ChatGPT", category: "Writing", title: "Three versions of a hard email",
+    content: `Help me write an email to {{RECIPIENT}} about {{SITUATION}}.
 
-<draft>
-{{PASTE DRAFT HERE}}
-</draft>
+What I need from them: {{OUTCOME}}
+What I want to avoid: {{RISK}}
 
-- Cut anything that repeats a point or delays it
-- Prefer plain words and active verbs
-- Keep my phrasing wherever it already works
-- Do not add new claims
-
-Return the edited draft first, then list the three changes that mattered most.`,
-    notes: "Add who the reader is for a sharper edit."
+Write three versions: direct, warm, and very short. Keep each under 120 words, put the request in the first two sentences, and do not apologise unless I have done something wrong. End by telling me which version you would send and why.`,
+    notes: "Paste one of your own past emails first if you want it to match your tone."
   },
   {
-    id: "sample-tutor", category: "System Prompts", title: "Patient tutor", updatedAt: 1,
-    content: `You are a patient tutor in {{SUBJECT}}. The student is at {{LEVEL}} level.
+    id: "sample-gemini-video", platform: "Gemini", category: "Research", title: "Turn a long video or PDF into notes",
+    content: `Study the attached {{VIDEO OR PDF}} and turn it into notes I can use without going back to the original.
 
-Start by asking what they already know. Explain one idea at a time, using a concrete example before the general rule. After each idea, ask a short question that checks understanding.
+1. Summarise the main argument in three sentences.
+2. List the key points in order, each with its timestamp or page number.
+3. Describe any chart, diagram or demo that matters, including what it shows.
+4. List claims that are stated without evidence.
 
-When the student is wrong, find the misunderstanding and give a hint before giving the answer. Never make them feel slow for asking.`,
-    notes: "Works well as project instructions."
+If something is unclear or inaudible, say so instead of guessing.`,
+    notes: "Attach the file or link before sending. Spot-check a few timestamps."
+  },
+  {
+    id: "sample-muse-scene", platform: "Muse", category: "Creative", title: "Draft a scene with subtext",
+    content: `Write a 500-word scene between {{CHARACTER A}} and {{CHARACTER B}} in {{SETTING}}.
+
+A wants {{GOAL}} but will not say so. B has already guessed.
+
+Show this through action, objects and what is left unsaid. Neither character may name their feelings. Use close third person from A's point of view, keep the dialogue short, and end on an image instead of a conclusion.`,
+    notes: "Ask for a second draft from B's point of view to compare."
+  },
+  {
+    id: "sample-perplexity-compare", platform: "Perplexity", category: "Research", title: "Compare options with current sources",
+    content: `Compare {{OPTION A}}, {{OPTION B}} and {{OPTION C}} for {{MY USE CASE}}.
+
+Use sources from the last 12 months and prefer official pages and independent tests over affiliate reviews. Give me a table with price, main strengths, main limits and who each one suits, with a citation in every row.
+
+Then tell me which one you would choose for my use case, and list anything the sources disagree on.`,
+    notes: "Open the citations for any price before relying on it."
   }
-];
+].map((sample, i) => ({ ...sample, createdAt: SAMPLE_DATE - i, updatedAt: SAMPLE_DATE - i }));
 
 /* ============================================================
    Storage
@@ -399,21 +479,40 @@ const newId = () =>
 
 const asText = value => (typeof value === "string" ? value : "");
 
+/** Accept timestamps as numbers or ISO strings; 0 means unknown. */
+const toTime = value =>
+  Number.isFinite(value) ? value : (typeof value === "string" && Date.parse(value)) || 0;
+
+const toCount = value => (Number.isFinite(value) && value > 0 ? Math.floor(value) : 0);
+
+/** Missing means an older prompt, so Claude. Names we don't know become All / General. */
+function toPlatform(value) {
+  const name = asText(value).trim();
+  if (!name) return DEFAULT_PLATFORM;
+  return PLATFORMS.find(p => p.toLowerCase() === name.toLowerCase()) || "General";
+}
+
 /** Turn unknown data into a valid prompt, or null if it has no title or content. */
 function normalizePrompt(raw) {
   if (!raw || typeof raw !== "object") return null;
   const title = asText(raw.title).trim();
   const content = asText(raw.content);
   if (!title || !content.trim()) return null;
+  const updatedAt = toTime(raw.updatedAt);
   return {
     id: asText(raw.id) || newId(),
+    platform: toPlatform(raw.platform),
     title,
     content,
     category: asText(raw.category).trim() || FALLBACK_CATEGORY,
     notes: asText(raw.notes).trim(),
     source: asText(raw.source),
     url: /^https:\/\//.test(asText(raw.url)) ? raw.url : "",
-    updatedAt: Number.isFinite(raw.updatedAt) ? raw.updatedAt : 0
+    // Older prompts have no created date, so use their last edit if it is a real date.
+    createdAt: toTime(raw.createdAt) || (updatedAt > 1e12 ? updatedAt : 0),
+    updatedAt,
+    lastUsedAt: toTime(raw.lastUsedAt),
+    usageCount: toCount(raw.usageCount)
   };
 }
 
@@ -424,38 +523,61 @@ const CATALOG = (window.PROMPT_CATALOG || [])
   .map((raw, i) => normalizePrompt({ ...raw, updatedAt: -1 - i }))
   .filter(Boolean);
 const CATALOG_SET = new Set(CATALOG);
+const sampleCopies = () => SAMPLES.map(normalizePrompt);
 const isOwn = prompt => !CATALOG_SET.has(prompt);
 
 function loadPrompts() {
   const own = loadOwnPrompts();
   let hidden = [];
   try { hidden = JSON.parse(localStorage.getItem(HIDDEN_KEY)) || []; } catch {}
+  let usage = {};
+  try { usage = JSON.parse(localStorage.getItem(USAGE_KEY)) || {}; } catch {}
+  for (const p of CATALOG) {
+    p.usageCount = toCount(usage[p.id]?.usageCount);
+    p.lastUsedAt = toTime(usage[p.id]?.lastUsedAt);
+  }
   const skip = new Set([...hidden, ...own.map(p => p.id)]);
   return [...own, ...CATALOG.filter(p => !skip.has(p.id))];
 }
 
 function loadOwnPrompts() {
   let stored = null;
-  try { stored = localStorage.getItem(STORAGE_KEY); } catch { return [...SAMPLES]; }
-  if (stored === null) return [...SAMPLES];
+  try { stored = localStorage.getItem(STORAGE_KEY); } catch { return sampleCopies(); }
+  if (stored === null) return sampleCopies();
   try {
-    return JSON.parse(stored).map(normalizePrompt).filter(Boolean);
+    const data = JSON.parse(stored);
+    if (!Array.isArray(data)) return data.prompts.map(normalizePrompt).filter(Boolean);
+    // Version 1 was a bare array. Keep everything and add the new platform samples.
+    const own = data.map(normalizePrompt).filter(Boolean);
+    const ids = new Set(own.map(p => p.id));
+    return [...own, ...sampleCopies().filter(p => p.platform !== "Claude" && !ids.has(p.id))];
   } catch {
     // Unreadable data: set it aside instead of letting the next save destroy it.
     try { localStorage.setItem(STORAGE_KEY + ".unreadable", stored); } catch {}
-    return [...SAMPLES];
+    return sampleCopies();
+  }
+}
+
+/** Copy counts for built-in prompts, kept apart so their text is never duplicated. */
+const builtInUsage = () => Object.fromEntries(CATALOG
+  .filter(p => p.usageCount > 0)
+  .map(p => [p.id, { usageCount: p.usageCount, lastUsedAt: p.lastUsedAt }]));
+
+function save(prompts) {
+  try {
+    const ids = new Set(prompts.map(p => p.id));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: SCHEMA_VERSION, prompts: prompts.filter(isOwn) }));
+    localStorage.setItem(HIDDEN_KEY, JSON.stringify(CATALOG.filter(p => !ids.has(p.id)).map(p => p.id)));
+    localStorage.setItem(USAGE_KEY, JSON.stringify(builtInUsage()));
+    return true;
+  } catch {
+    return false;
   }
 }
 
 /** Save first, then update memory, so the screen never shows unsaved data. */
 function commit(nextPrompts) {
-  try {
-    const ids = new Set(nextPrompts.map(p => p.id));
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(nextPrompts.filter(isOwn)));
-    localStorage.setItem(HIDDEN_KEY, JSON.stringify(CATALOG.filter(p => !ids.has(p.id)).map(p => p.id)));
-  } catch {
-    return false;
-  }
+  if (!save(nextPrompts)) return false;
   state.prompts = nextPrompts;
   render();
   return true;
@@ -466,7 +588,12 @@ const SAVE_FAILED = "Couldn't save. Browser storage is full or turned off. Expor
 /* ============================================================
    State and selectors
    ============================================================ */
-const state = { prompts: loadPrompts(), query: "", category: null, source: "", limit: PAGE_SIZE }; // null / "" = all
+const state = {
+  prompts: loadPrompts(), query: "",
+  platform: null, category: null, source: "", // null or "" = all
+  sort: "newest", limit: PAGE_SIZE
+};
+try { state.sort = localStorage.getItem(SORT_KEY) || "newest"; } catch {}
 let viewingId = null;
 let editingId = null;
 let formSnapshot = "";
@@ -487,12 +614,13 @@ function allCategories() {
 const canonicalCategory = (name, known = allCategories()) =>
   known.find(c => sameText(c, name)) || name;
 
-/** Every word must appear somewhere in the title, content or category. */
+/** Every word must appear in the title, content, category, notes or platform. */
 const searchText = new WeakMap(); // lower-cased text, cached to keep typing fast
 function matchesQuery(prompt, words) {
   let haystack = searchText.get(prompt);
   if (haystack === undefined) {
-    haystack = `${prompt.title}\n${prompt.content}\n${prompt.category}`.toLowerCase();
+    haystack = [prompt.title, prompt.content, prompt.category, prompt.notes, platformLabel(prompt.platform)]
+      .join("\n").toLowerCase();
     searchText.set(prompt, haystack);
   }
   return words.every(word => haystack.includes(word));
@@ -502,15 +630,25 @@ const queryWords = () => state.query.toLowerCase().split(/\s+/).filter(Boolean);
 const matchesSource = p =>
   state.source === "" || (state.source === MINE ? isOwn(p) : p.source === state.source);
 
-/** Prompts matching the search and source, before the category filter. */
+const matchesPlatform = p => state.platform === null || p.platform === state.platform;
+const matchesCategory = p => state.category === null || p.category === state.category;
+
+const byNewest = (a, b) => b.createdAt - a.createdAt || b.updatedAt - a.updatedAt;
+const SORTS = {
+  newest: byNewest,
+  recent: (a, b) => b.lastUsedAt - a.lastUsedAt || byNewest(a, b),
+  most: (a, b) => b.usageCount - a.usageCount || b.lastUsedAt - a.lastUsedAt || byNewest(a, b),
+  alpha: (a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: "base", numeric: true })
+};
+
+/** Prompts matching the search and source, before the platform and category filters. */
 function searchResults() {
   const words = queryWords();
   return state.prompts.filter(p => matchesSource(p) && matchesQuery(p, words));
 }
 
 const isVisible = p =>
-  (state.category === null || p.category === state.category) &&
-  matchesSource(p) && matchesQuery(p, queryWords());
+  matchesPlatform(p) && matchesCategory(p) && matchesSource(p) && matchesQuery(p, queryWords());
 
 /* ============================================================
    Rendering (textContent only, so prompt text is never run as HTML)
@@ -529,10 +667,17 @@ function render() {
   }
   const matching = searchResults();
   renderSources();
-  renderPills(matching);
+  renderPlatforms(matching.filter(matchesCategory));
+  renderCategories(matching.filter(matchesPlatform));
   const visible = matching
-    .filter(p => state.category === null || p.category === state.category)
-    .sort((a, b) => b.updatedAt - a.updatedAt);
+    .filter(p => matchesPlatform(p) && matchesCategory(p))
+    .sort(SORTS[state.sort] || byNewest);
+  $("sort").value = state.sort in SORTS ? state.sort : "newest";
+  if (state.reveal) { // make sure a prompt that was just saved is on the page
+    const index = visible.findIndex(p => p.id === state.reveal);
+    state.limit = Math.max(state.limit, index + 1);
+    state.reveal = null;
+  }
   $("grid").replaceChildren(...visible.slice(0, state.limit).map(createCard));
   $("more").hidden = visible.length <= state.limit;
   $("more-btn").textContent = `Show more (${visible.length - state.limit} left)`;
@@ -553,25 +698,61 @@ function renderSources() {
   $("source").value = state.source;
 }
 
-function renderPills(matching) {
-  const present = new Set(state.prompts.filter(matchesSource).map(p => p.category));
-  if (state.category !== null) present.add(state.category);
-  const used = allCategories().filter(c => present.has(c));
-  const focused = document.activeElement?.closest?.("#pills .pill")?.dataset.category;
-
-  $("pills").replaceChildren(...[null, ...used].map(category => {
-    const count = category === null
-      ? matching.length
-      : matching.filter(p => p.category === category).length;
-    const pill = el("button", "pill", category ?? "All");
-    pill.dataset.category = category === null ? "all" : "c:" + category;
-    pill.setAttribute("aria-pressed", String(state.category === category));
+/** Draw one row of filter pills. Each count reflects every other active filter. */
+function renderPillRow(container, items, active, onPick) {
+  const focused = container.contains(document.activeElement) ? document.activeElement.dataset.key : null;
+  container.replaceChildren(...items.map(({ value, label, count }) => {
+    const pill = el("button", "pill", label);
+    pill.dataset.key = value === null ? "all" : "v:" + value;
+    pill.setAttribute("aria-pressed", String(value === active));
     pill.append(el("span", "count", count));
-    pill.addEventListener("click", () => { state.category = category; state.limit = PAGE_SIZE; render(); });
+    pill.addEventListener("click", () => { onPick(value); state.limit = PAGE_SIZE; render(); });
     return pill;
   }));
+  if (focused) [...container.children].find(p => p.dataset.key === focused)?.focus();
+}
 
-  if (focused) [...$("pills").children].find(p => p.dataset.category === focused)?.focus();
+function countBy(prompts, field) {
+  const counts = new Map();
+  for (const p of prompts) counts.set(p[field], (counts.get(p[field]) || 0) + 1);
+  return counts;
+}
+
+function renderPlatforms(matching) {
+  const counts = countBy(matching, "platform");
+  renderPillRow($("platforms"), [
+    { value: null, label: "All", count: matching.length },
+    ...PLATFORMS.map(p => ({ value: p, label: platformLabel(p), count: counts.get(p) || 0 }))
+  ], state.platform, value => { state.platform = value; });
+  [...$("platforms").children].slice(1).forEach((pill, i) => { pill.dataset.platform = PLATFORMS[i]; });
+}
+
+function renderCategories(matching) {
+  const counts = countBy(matching, "category");
+  const present = new Set(state.prompts.filter(p => matchesSource(p) && matchesPlatform(p)).map(p => p.category));
+  if (state.category !== null) present.add(state.category);
+  renderPillRow($("pills"), [
+    { value: null, label: "All categories", count: matching.length },
+    ...allCategories().filter(c => present.has(c)).map(c => ({ value: c, label: c, count: counts.get(c) || 0 }))
+  ], state.category, value => { state.category = value; });
+}
+
+function platformBadge(platform, node = el("span", "badge")) {
+  node.dataset.platform = platform;
+  node.textContent = platformLabel(platform);
+  return node;
+}
+
+const formatDate = time =>
+  new Date(time).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+
+function usageLine(prompt) {
+  const parts = [];
+  if (prompt.createdAt) parts.push(`Added ${formatDate(prompt.createdAt)}`);
+  parts.push(prompt.usageCount
+    ? `Used ${prompt.usageCount} ${prompt.usageCount === 1 ? "time" : "times"}, last ${formatDate(prompt.lastUsedAt)}`
+    : "Not used yet");
+  return parts.join(" · ");
 }
 
 function createCard(prompt) {
@@ -583,8 +764,8 @@ function createCard(prompt) {
   open.addEventListener("click", () => openView(prompt.id));
   heading.append(open);
 
-  const label = el("div");
-  label.append(el("span", "category", prompt.category));
+  const label = el("div", "labels");
+  label.append(platformBadge(prompt.platform), el("span", "category", prompt.category));
   if (prompt.source) label.append(el("span", "origin", prompt.source));
 
   card.append(
@@ -594,10 +775,12 @@ function createCard(prompt) {
   );
   if (prompt.notes) card.append(el("p", "card-notes", prompt.notes));
 
+  card.append(el("p", "usage", usageLine(prompt)));
+
   const copy = el("button", "btn copy", "Copy");
   const edit = el("button", "btn quiet", "Edit");
   const remove = el("button", "btn quiet danger", "Delete");
-  copy.addEventListener("click", () => copyPrompt(prompt.content, copy));
+  copy.addEventListener("click", () => copyPrompt(prompt.id, copy));
   edit.addEventListener("click", () => openForm(prompt.id));
   remove.addEventListener("click", () => deletePrompt(prompt.id));
 
@@ -612,7 +795,8 @@ function renderEmptyState(show) {
   if (!show) return;
   const libraryEmpty = state.prompts.length === 0;
   const byWords = state.query ? `No prompts match “${state.query}”` : "No prompts here yet";
-  const where = state.category ? ` in ${state.category}` : "";
+  const where = (state.platform ? ` for ${platformLabel(state.platform)}` : "") +
+    (state.category ? ` in ${state.category}` : "");
   $("empty-title").textContent = libraryEmpty
     ? "Your library is empty"
     : byWords + where;
@@ -624,6 +808,7 @@ function renderEmptyState(show) {
 
 function clearFilters() {
   state.query = "";
+  state.platform = null;
   state.category = null;
   state.source = "";
   state.limit = PAGE_SIZE;
@@ -658,21 +843,51 @@ async function writeClipboard(text) {
   }
 }
 
-async function copyPrompt(text, button) {
-  const ok = await writeClipboard(text);
+async function copyPrompt(id, button) {
+  const prompt = findPrompt(id);
+  if (!prompt) return;
+  const ok = await writeClipboard(prompt.content);
   button.textContent = ok ? "Copied!" : "Copy failed";
   clearTimeout(button.resetTimer);
   button.resetTimer = setTimeout(() => { button.textContent = "Copy"; }, 1600);
-  if (ok) $("result-count").textContent = "Copied to clipboard";
+  if (!ok) return;
+  $("result-count").textContent = "Copied to clipboard";
+  recordUse(prompt);
+}
+
+/** Log a copy. Updates the text in place, so cards don't move while you're using them. */
+function recordUse(prompt) {
+  prompt.usageCount += 1;
+  prompt.lastUsedAt = Date.now();
+  if (!save(state.prompts)) showToast("Copied, but the usage count couldn't be saved.");
+  const card = [...$("grid").children].find(c => c.dataset.id === prompt.id);
+  if (card) card.querySelector(".usage").textContent = usageLine(prompt);
+  if ($("view-dialog").open && viewingId === prompt.id) renderLog(prompt);
 }
 
 /* ============================================================
    View dialog
    ============================================================ */
+function renderLog(prompt) {
+  const rows = [
+    ["Created", prompt.createdAt ? formatDate(prompt.createdAt) : isOwn(prompt) ? "Not recorded" : "Built-in"],
+    ["Updated", prompt.updatedAt > 1e12 ? formatDate(prompt.updatedAt) : "Never"],
+    ["Last used", prompt.lastUsedAt ? formatDate(prompt.lastUsedAt) : "Never"],
+    ["Times copied", String(prompt.usageCount)]
+  ];
+  $("view-log").replaceChildren(...rows.map(([term, value]) => {
+    const row = el("div");
+    row.append(el("dt", "", term), el("dd", "", value));
+    return row;
+  }));
+}
+
 function openView(id) {
   const prompt = findPrompt(id);
   if (!prompt) return;
   viewingId = id;
+  platformBadge(prompt.platform, $("view-platform"));
+  renderLog(prompt);
   $("view-category").textContent = prompt.category;
   $("view-source").hidden = !prompt.source;
   $("view-source").textContent = prompt.source;
@@ -692,14 +907,23 @@ $("view-close").addEventListener("click", () => $("view-dialog").close());
 $("view-dialog").addEventListener("mousedown", e => {
   if (e.target === $("view-dialog")) $("view-dialog").close(); // backdrop
 });
-$("view-copy").addEventListener("click", () => copyPrompt($("view-content").textContent, $("view-copy")));
+$("view-copy").addEventListener("click", () => copyPrompt(viewingId, $("view-copy")));
 $("view-edit").addEventListener("click", () => { $("view-dialog").close(); openForm(viewingId); });
 $("view-delete").addEventListener("click", () => { $("view-dialog").close(); deletePrompt(viewingId); });
 
 /* ============================================================
    Add / edit form
    ============================================================ */
-const FIELDS = ["title", "content", "category", "notes"];
+const FIELDS = ["title", "platform", "content", "category", "notes"];
+const REQUIRED = {
+  title: "Add a title to save.",
+  platform: "Choose an AI platform to save.",
+  content: "Add the prompt text to save."
+};
+$("f-platform").append(
+  Object.assign(el("option", "", "Choose a platform"), { value: "", disabled: true }),
+  ...PLATFORMS.map(p => Object.assign(el("option", "", platformLabel(p)), { value: p }))
+);
 const readForm = () => Object.fromEntries(FIELDS.map(f => [f, $("f-" + f).value]));
 
 function openForm(id = null) {
@@ -707,7 +931,7 @@ function openForm(id = null) {
   if (id && !prompt) return;
   editingId = id;
   $("form-title").textContent = prompt ? "Edit prompt" : "New prompt";
-  const values = prompt || { title: "", content: "", category: state.category || "", notes: "" };
+  const values = prompt || { title: "", platform: state.platform || "", content: "", category: state.category || "", notes: "" };
   FIELDS.forEach(f => {
     $("f-" + f).value = values[f];
     $("f-" + f).removeAttribute("aria-invalid");
@@ -740,16 +964,17 @@ function closeForm() {
 
 function submitForm() {
   const values = readForm();
-  const missing = ["title", "content"].filter(f => !values[f].trim());
-  ["title", "content"].forEach(f => $("f-" + f).setAttribute("aria-invalid", String(missing.includes(f))));
+  const missing = Object.keys(REQUIRED).filter(f => !values[f].trim());
+  Object.keys(REQUIRED).forEach(f => $("f-" + f).setAttribute("aria-invalid", String(missing.includes(f))));
   if (missing.length) {
-    $("form-error").textContent = missing.length === 2
-      ? "Add a title and the prompt text to save."
-      : missing[0] === "title" ? "Add a title to save." : "Add the prompt text to save.";
+    $("form-error").textContent = missing.length === 1
+      ? REQUIRED[missing[0]]
+      : "Fill in the title, AI platform and prompt text to save.";
     $("f-" + missing[0]).focus();
     return;
   }
 
+  const now = Date.now();
   const original = editingId ? findPrompt(editingId) : null;
   const saved = normalizePrompt({
     source: original?.source,
@@ -757,14 +982,19 @@ function submitForm() {
     ...values,
     id: editingId || newId(),
     category: canonicalCategory(values.category.trim() || FALLBACK_CATEGORY),
-    updatedAt: Date.now()
+    // Editing a built-in prompt creates your own copy, dated today.
+    createdAt: original && isOwn(original) ? original.createdAt : now,
+    updatedAt: now,
+    lastUsedAt: original?.lastUsedAt,
+    usageCount: original?.usageCount
   });
+  state.reveal = saved.id;
   if (!commit([...state.prompts.filter(p => p.id !== saved.id), saved])) {
     $("form-error").textContent = SAVE_FAILED;
     return;
   }
   $("form-dialog").close();
-  if (!isVisible(saved)) clearFilters(); // never hide what was just saved
+  if (!isVisible(saved)) { state.reveal = saved.id; clearFilters(); } // never hide what was just saved
   focusCard(saved.id);
   showToast(editingId ? "Changes saved" : "Prompt saved");
 }
@@ -798,11 +1028,14 @@ function deletePrompt(id) {
 /** Exports your own and edited prompts. The built-in ones travel in catalog.js. */
 function exportLibrary() {
   const own = state.prompts.filter(isOwn);
-  const data = { app: "claude-prompt-library", version: 1, exportedAt: new Date().toISOString(), prompts: own };
+  const data = {
+    app: "prompt-library", version: SCHEMA_VERSION, exportedAt: new Date().toISOString(),
+    prompts: own, builtInUsage: builtInUsage()
+  };
   const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
   const link = el("a");
   link.href = url;
-  link.download = `claude-prompts-${data.exportedAt.slice(0, 10)}.json`;
+  link.download = `prompt-library-${data.exportedAt.slice(0, 10)}.json`;
   document.body.append(link);
   link.click();
   link.remove();
@@ -813,14 +1046,16 @@ function exportLibrary() {
 
 /**
  * Merge a file into the library. Nothing is removed: new prompts are added, and
- * when both sides have the same prompt the more recently edited copy wins.
+ * when both sides have the same prompt the more recently edited copy wins. Copy
+ * counts keep the higher number, so importing twice never inflates them.
  */
 async function importLibrary(file) {
-  let list;
+  let list, usage;
   try {
     const data = JSON.parse(await file.text());
     list = Array.isArray(data) ? data : data.prompts;
     if (!Array.isArray(list)) throw new Error("No prompt list");
+    usage = data.builtInUsage && typeof data.builtInUsage === "object" ? data.builtInUsage : {};
   } catch {
     return showToast("That file isn't a prompt library. Choose a JSON file exported from here.");
   }
@@ -838,19 +1073,41 @@ async function importLibrary(file) {
     const existing = merged.get(prompt.id);
     const duplicate = !existing &&
       [...merged.values()].some(p => p.title === prompt.title && p.content === prompt.content);
-    if (duplicate || (existing && existing.updatedAt >= prompt.updatedAt)) { unchanged++; continue; }
-    existing ? updated++ : added++;
-    merged.set(prompt.id, prompt);
+    if (duplicate) { unchanged++; continue; }
+    if (!existing) { added++; merged.set(prompt.id, prompt); continue; }
+
+    const newer = prompt.updatedAt > existing.updatedAt;
+    const moreUsed = prompt.usageCount > existing.usageCount || prompt.lastUsedAt > existing.lastUsedAt;
+    if (!newer && !moreUsed) { unchanged++; continue; }
+    updated++;
+    merged.set(prompt.id, { ...(newer ? prompt : existing), ...higherUsage(prompt, existing) });
   }
 
-  if ((added || updated) && !commit([...merged.values()])) return showToast(SAVE_FAILED);
+  let usageChanged = false;
+  for (const p of CATALOG) {
+    if (!Object.hasOwn(usage, p.id)) continue;
+    const theirs = { usageCount: toCount(usage[p.id]?.usageCount), lastUsedAt: toTime(usage[p.id]?.lastUsedAt) };
+    const best = higherUsage(p, theirs);
+    if (best.usageCount !== p.usageCount || best.lastUsedAt !== p.lastUsedAt) {
+      Object.assign(p, best);
+      usageChanged = true;
+    }
+  }
+
+  if ((added || updated || usageChanged) && !commit([...merged.values()])) return showToast(SAVE_FAILED);
   if (added || updated) clearFilters();
   const parts = [`${added} added`];
+  if (usageChanged) parts.push("built-in usage updated");
   if (updated) parts.push(`${updated} updated`);
   if (unchanged) parts.push(`${unchanged} already here`);
   if (invalid) parts.push(`${invalid} skipped (missing title or text)`);
   showToast("Import finished: " + parts.join(", "));
 }
+
+const higherUsage = (a, b) => ({
+  usageCount: Math.max(a.usageCount, b.usageCount),
+  lastUsedAt: Math.max(a.lastUsedAt, b.lastUsedAt)
+});
 
 $("export-btn").addEventListener("click", exportLibrary);
 $("import-btn").addEventListener("click", () => $("import-file").click());
@@ -893,6 +1150,12 @@ $("theme-btn").addEventListener("click", () => {
    ============================================================ */
 $("search").addEventListener("input", e => { state.query = e.target.value.trim(); state.limit = PAGE_SIZE; render(); });
 $("source").addEventListener("change", e => { state.source = e.target.value; state.limit = PAGE_SIZE; render(); });
+$("sort").addEventListener("change", e => {
+  state.sort = e.target.value;
+  state.limit = PAGE_SIZE;
+  try { localStorage.setItem(SORT_KEY, state.sort); } catch {}
+  render();
+});
 $("more-btn").addEventListener("click", () => {
   const next = $("grid").children.length;
   state.limit += PAGE_SIZE;
@@ -914,7 +1177,7 @@ document.addEventListener("keydown", e => {
 });
 // Keep several open tabs in step, so one never overwrites another's changes.
 window.addEventListener("storage", e => {
-  if (e.key === STORAGE_KEY || e.key === HIDDEN_KEY) { state.prompts = loadPrompts(); render(); }
+  if ([STORAGE_KEY, HIDDEN_KEY, USAGE_KEY].includes(e.key)) { state.prompts = loadPrompts(); render(); }
 });
 
 applyTheme(document.documentElement.dataset.theme);

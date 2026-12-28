@@ -1,6 +1,6 @@
 # Where the built-in prompts come from
 
-`catalog.js` was compiled on 27 December 2026 from these public collections. Prompt text is unchanged apart from trimming and removing the surrounding documentation. Categories were assigned for this library.
+`catalog.js` was compiled on 27 December 2026 from these public collections. Prompt text is unchanged apart from trimming and removing the surrounding documentation. Categories were assigned for this library. So were platforms: collections written for any assistant (Useful AI Prompts, Orca Prompt, Prompt Starter Pack) are tagged All / General, and the rest Claude.
 
 | Source | Link | Licence |
 |---|---|---|

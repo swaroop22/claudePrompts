@@ -1,0 +1,924 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Claude Prompt Library</title>
+<script>
+  // Set the theme before first paint so the page never flashes the wrong colours.
+  (function () {
+    var saved = null;
+    try { saved = localStorage.getItem("promptLibrary.theme"); } catch (e) {}
+    var dark = saved ? saved === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+    document.documentElement.dataset.theme = dark ? "dark" : "light";
+  })();
+</script>
+<style>
+  /* ---------- Theme ---------- */
+  :root {
+    color-scheme: light;
+    --bg: #f4f6f5;
+    --surface: #ffffff;
+    --surface-2: #ebefed;
+    --text: #17211d;
+    --muted: #58655f;
+    --border: #d8dfdb;
+    --border-strong: #83918a;
+    --accent: #17644a;
+    --accent-hover: #104d38;
+    --on-accent: #ffffff;
+    --danger: #b3261e;
+    --backdrop: rgb(15 25 20 / .45);
+    --shadow: 0 6px 20px rgb(20 40 30 / .08);
+    --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #101513;
+    --surface: #18201c;
+    --surface-2: #232d28;
+    --text: #e7eeea;
+    --muted: #9eaca5;
+    --border: #2c3832;
+    --border-strong: #6d7d75;
+    --accent: #7fd1ae;
+    --accent-hover: #9be0c2;
+    --on-accent: #0b241a;
+    --danger: #ff9b91;
+    --backdrop: rgb(0 0 0 / .65);
+    --shadow: 0 6px 20px rgb(0 0 0 / .35);
+  }
+
+  /* ---------- Base ---------- */
+  *, *::before, *::after { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html { overflow-y: scroll; } /* keeps the layout still as results change */
+  body {
+    margin: 0; min-height: 100dvh;
+    background: var(--bg); color: var(--text);
+    font: 16px/1.5 var(--sans);
+  }
+  h1, h2, p { margin: 0; }
+  button, input, textarea { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .wrap { max-width: 1200px; margin: 0 auto; padding: 0 24px; }
+  .sr-only {
+    position: absolute; width: 1px; height: 1px; overflow: hidden;
+    clip-path: inset(50%); white-space: nowrap;
+  }
+
+  /* ---------- Buttons ---------- */
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-height: 40px; padding: 0 14px;
+    border: 1px solid var(--border); border-radius: 8px;
+    background: var(--surface); font-size: 14px; font-weight: 500;
+    white-space: nowrap; cursor: pointer;
+    transition: background-color .15s, border-color .15s;
+  }
+  .btn:hover { background: var(--surface-2); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  .btn.primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+  .btn.quiet { background: transparent; border-color: transparent; color: var(--muted); padding: 0 10px; }
+  .btn.quiet:hover { background: var(--surface-2); color: var(--text); }
+  .btn.quiet.danger:hover { color: var(--danger); }
+  .btn.copy { min-width: 84px; }
+  .btn svg { width: 18px; height: 18px; }
+
+  /* ---------- Header, search, filters ---------- */
+  header .wrap {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
+    padding-top: 24px; padding-bottom: 24px;
+  }
+  h1 { font-size: 20px; font-weight: 650; letter-spacing: -.01em; margin-right: auto; }
+  .header-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+  #search {
+    width: 100%; height: 56px; padding: 0 18px;
+    border: 1px solid var(--border-strong); border-radius: 12px;
+    background: var(--surface); font-size: 18px;
+  }
+  #search::placeholder, .field ::placeholder { color: var(--muted); opacity: 1; }
+
+  .search-row { display: flex; gap: 8px; }
+  #source {
+    flex: none; width: 200px; padding: 0 12px;
+    border: 1px solid var(--border-strong); border-radius: 12px;
+    background: var(--surface); font-size: 15px;
+  }
+  .pills { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 24px; }
+  .pill {
+    min-height: 36px; padding: 0 14px; max-width: 100%;
+    border: 1px solid var(--border); border-radius: 18px;
+    background: transparent; color: var(--muted);
+    font-size: 14px; cursor: pointer;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .pill:hover { background: var(--surface-2); color: var(--text); }
+  .pill[aria-pressed="true"] { background: var(--text); border-color: var(--text); color: var(--bg); }
+  .pill .count { margin-left: 6px; font-variant-numeric: tabular-nums; }
+
+  /* ---------- Card grid ---------- */
+  .grid {
+    display: grid; gap: 16px; padding-bottom: 32px;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+  }
+  .card {
+    position: relative; min-width: 0;
+    display: flex; flex-direction: column;
+    padding: 20px 20px 12px;
+    background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+    transition: border-color .15s, box-shadow .15s;
+  }
+  .card:hover { border-color: var(--border-strong); box-shadow: var(--shadow); }
+  .category { font-size: 13px; color: var(--accent); font-weight: 550; overflow-wrap: anywhere; }
+  .origin { font-size: 13px; color: var(--muted); }
+  .origin::before { content: "\00b7"; margin: 0 6px; }
+  .more { text-align: center; padding-bottom: 64px; }
+  .card h2 { font-size: 17px; line-height: 1.35; font-weight: 620; margin: 4px 0 10px; }
+  .card-open {
+    all: unset; cursor: pointer; overflow-wrap: anywhere;
+  }
+  /* Stretch the title button over the card, so clicking anywhere opens it. */
+  .card-open::after { content: ""; position: absolute; inset: 0; border-radius: 12px; }
+  .card-open:focus-visible::after { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .preview, .card-notes {
+    display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden;
+    overflow-wrap: anywhere; color: var(--muted); font-size: 14px;
+  }
+  .preview { -webkit-line-clamp: 5; line-clamp: 5; white-space: pre-line; }
+  .card-notes {
+    -webkit-line-clamp: 2; line-clamp: 2;
+    margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border);
+  }
+  .card-actions { display: flex; align-items: center; gap: 4px; margin-top: auto; padding-top: 16px; }
+  .card-actions .btn { position: relative; z-index: 1; }
+  .card-actions .copy { margin-right: auto; }
+
+  .empty { text-align: center; padding: 64px 16px 96px; }
+  .empty h2 { font-size: 20px; overflow-wrap: anywhere; }
+  .empty p { color: var(--muted); margin: 8px auto 20px; max-width: 46ch; }
+
+  /* ---------- Dialogs ---------- */
+  dialog {
+    width: min(720px, calc(100vw - 32px)); max-width: none;
+    max-height: calc(100dvh - 32px); padding: 0;
+    border: 1px solid var(--border); border-radius: 16px;
+    background: var(--surface); color: var(--text); overflow: hidden;
+  }
+  dialog[open] { display: flex; }
+  dialog::backdrop { background: var(--backdrop); }
+  .panel { display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; }
+  .panel-head { display: flex; align-items: flex-start; gap: 16px; padding: 20px 16px 16px 24px; }
+  .panel-head > div { flex: 1; min-width: 0; }
+  .panel-head h2 { font-size: 20px; line-height: 1.3; overflow-wrap: anywhere; }
+  .panel-body { padding: 4px 24px 24px; overflow-y: auto; overscroll-behavior: contain; min-height: 0; }
+  .panel-foot {
+    display: flex; flex-wrap: wrap; gap: 8px; padding: 14px 24px;
+    border-top: 1px solid var(--border);
+  }
+  .panel-foot .push { margin-right: auto; }
+  .full-text {
+    margin: 0; padding: 16px; border-radius: 10px; background: var(--bg);
+    font: 14px/1.6 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere;
+  }
+  .view-notes { margin-top: 20px; }
+  .view-notes h3 { margin: 0 0 4px; font-size: 14px; }
+  .view-notes p { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--muted); font-size: 15px; }
+
+  .field { margin-bottom: 18px; }
+  .field label { display: block; margin-bottom: 6px; font-size: 14px; font-weight: 550; }
+  .field .optional { color: var(--muted); font-weight: 400; }
+  .field input, .field textarea {
+    display: block; width: 100%; padding: 10px 12px;
+    border: 1px solid var(--border-strong); border-radius: 8px; background: var(--bg);
+  }
+  .field textarea { resize: vertical; line-height: 1.55; }
+  #f-content { min-height: 200px; font-family: var(--mono); font-size: 14px; }
+  .suggestions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .suggestions .pill { min-height: 32px; font-size: 13px; padding: 0 12px; }
+  .form-error { color: var(--danger); font-size: 14px; }
+
+  /* ---------- Toast ---------- */
+  #toast {
+    position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 10;
+    display: flex; align-items: center; gap: 12px;
+    width: max-content; max-width: calc(100vw - 32px);
+    padding: 12px 18px; border-radius: 10px;
+    background: var(--text); color: var(--bg); font-size: 14px; box-shadow: var(--shadow);
+  }
+  #toast button {
+    border: 0; background: none; padding: 4px; cursor: pointer;
+    font-weight: 650; text-decoration: underline; text-underline-offset: 3px;
+  }
+  #toast button:focus-visible { outline-color: var(--bg); }
+
+  @media (max-width: 640px) {
+    .wrap { padding-left: 16px; padding-right: 16px; }
+    header .wrap { padding-top: 16px; padding-bottom: 16px; }
+    .header-actions { width: 100%; }
+    .header-actions .primary { flex: 1; }
+    .panel-head { padding-left: 18px; }
+    .panel-body { padding-left: 18px; padding-right: 18px; }
+    .panel-foot { padding: 12px 18px; }
+    .search-row { flex-direction: column; }
+    #source { width: 100%; height: 44px; font-size: 16px; }
+    .main-pills { flex-wrap: nowrap; overflow-x: auto; margin: 12px -16px 20px; padding: 4px 16px; }
+    .main-pills .pill { flex: none; }
+    #f-content { font-size: 16px; } /* 16px stops iOS zooming in on focus */
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <h1>Claude Prompt Library</h1>
+    <div class="header-actions">
+      <button class="btn" id="import-btn" type="button">Import<span class="sr-only"> from JSON</span></button>
+      <button class="btn" id="export-btn" type="button">Export<span class="sr-only"> to JSON</span></button>
+      <button class="btn" id="theme-btn" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/>
+        </svg>
+      </button>
+      <button class="btn primary" id="new-btn" type="button">New prompt</button>
+      <input type="file" id="import-file" accept=".json,application/json" hidden>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="search-row">
+  <label class="sr-only" for="search">Search prompts</label>
+  <input type="search" id="search" placeholder="Search titles, prompts and tags" autocomplete="off" spellcheck="false">
+  <label class="sr-only" for="source">Filter by source</label>
+  <select id="source"></select>
+  </div>
+  <div class="pills main-pills" id="pills" role="group" aria-label="Filter by category"></div>
+  <p class="sr-only" id="result-count" role="status"></p>
+
+  <div class="grid" id="grid"></div>
+  <div class="more" id="more" hidden><button class="btn" id="more-btn" type="button">Show more</button></div>
+  <section class="empty" id="empty" hidden>
+    <h2 id="empty-title"></h2>
+    <p id="empty-text"></p>
+    <button class="btn" id="empty-btn" type="button"></button>
+  </section>
+</main>
+
+<!-- View a full prompt -->
+<dialog id="view-dialog" aria-labelledby="view-title">
+  <div class="panel">
+    <div class="panel-head">
+      <div>
+        <span class="category" id="view-category"></span><a class="origin" id="view-source" target="_blank" rel="noopener noreferrer"></a>
+        <h2 id="view-title"></h2>
+      </div>
+      <button class="btn quiet" id="view-close" type="button">Close</button>
+    </div>
+    <div class="panel-body" tabindex="-1">
+      <pre class="full-text" id="view-content"></pre>
+      <div class="view-notes" id="view-notes">
+        <h3>Notes</h3>
+        <p id="view-notes-text"></p>
+      </div>
+    </div>
+    <div class="panel-foot">
+      <button class="btn primary copy push" id="view-copy" type="button">Copy</button>
+      <button class="btn quiet" id="view-edit" type="button">Edit</button>
+      <button class="btn quiet danger" id="view-delete" type="button">Delete</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- Add or edit a prompt -->
+<dialog id="form-dialog" aria-labelledby="form-title">
+  <form class="panel" id="form" novalidate>
+    <div class="panel-head">
+      <div><h2 id="form-title"></h2></div>
+    </div>
+    <div class="panel-body">
+      <div class="field">
+        <label for="f-title">Title</label>
+        <input id="f-title" autocomplete="off">
+      </div>
+      <div class="field">
+        <label for="f-content">Prompt</label>
+        <textarea id="f-content" rows="9"></textarea>
+      </div>
+      <div class="field">
+        <label for="f-category">Category</label>
+        <input id="f-category" autocomplete="off" placeholder="Pick one below or type your own">
+        <div class="suggestions" id="suggestions" role="group" aria-label="Existing categories"></div>
+      </div>
+      <div class="field">
+        <label for="f-notes">Notes <span class="optional">(optional)</span></label>
+        <textarea id="f-notes" rows="3" placeholder="When to use it, what to swap out"></textarea>
+      </div>
+      <p class="form-error" id="form-error" role="alert"></p>
+    </div>
+    <div class="panel-foot">
+      <button class="btn push" id="form-cancel" type="button">Cancel</button>
+      <button class="btn primary" type="submit">Save prompt</button>
+    </div>
+  </form>
+</dialog>
+
+<div role="status"><div id="toast" hidden><span id="toast-text"></span><button id="toast-btn" type="button">Undo</button></div></div>
+
+<!-- Built-in prompt collection. The app still works if this file is missing. -->
+<script src="catalog.js"></script>
+<script>
+"use strict";
+
+/* ============================================================
+   Constants and sample data
+   ============================================================ */
+const STORAGE_KEY = "promptLibrary.prompts";
+const THEME_KEY = "promptLibrary.theme";
+const HIDDEN_KEY = "promptLibrary.hidden"; // ids of built-in prompts you deleted
+const PAGE_SIZE = 60;
+const MINE = "mine";
+const DEFAULT_CATEGORIES = ["Coding", "Writing", "System Prompts", "General"];
+const FALLBACK_CATEGORY = "General";
+
+// Fixed ids and old timestamps let imports recognise samples and prefer edited copies.
+const SAMPLES = [
+  {
+    id: "sample-code-review", category: "Coding", title: "Careful code review", updatedAt: 3,
+    content: `Review the code below as a senior engineer who will have to maintain it.
+
+<code>
+{{PASTE CODE HERE}}
+</code>
+
+Look for, in this order:
+1. Bugs and unhandled edge cases
+2. Security problems
+3. Unclear naming or structure
+
+For each issue, quote the line, explain what goes wrong with a concrete example, and show the fix. Skip style nitpicks. If you find nothing serious, say so.`,
+    notes: "Mention the language version and framework if they matter."
+  },
+  {
+    id: "sample-tighten", category: "Writing", title: "Tighten a draft, keep my voice", updatedAt: 2,
+    content: `Edit the draft below so it is shorter and clearer without changing how I sound.
+
+<draft>
+{{PASTE DRAFT HERE}}
+</draft>
+
+- Cut anything that repeats a point or delays it
+- Prefer plain words and active verbs
+- Keep my phrasing wherever it already works
+- Do not add new claims
+
+Return the edited draft first, then list the three changes that mattered most.`,
+    notes: "Add who the reader is for a sharper edit."
+  },
+  {
+    id: "sample-tutor", category: "System Prompts", title: "Patient tutor", updatedAt: 1,
+    content: `You are a patient tutor in {{SUBJECT}}. The student is at {{LEVEL}} level.
+
+Start by asking what they already know. Explain one idea at a time, using a concrete example before the general rule. After each idea, ask a short question that checks understanding.
+
+When the student is wrong, find the misunderstanding and give a hint before giving the answer. Never make them feel slow for asking.`,
+    notes: "Works well as project instructions."
+  }
+];
+
+/* ============================================================
+   Storage
+   ============================================================ */
+const newId = () =>
+  Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10);
+
+const asText = value => (typeof value === "string" ? value : "");
+
+/** Turn unknown data into a valid prompt, or null if it has no title or content. */
+function normalizePrompt(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  const title = asText(raw.title).trim();
+  const content = asText(raw.content);
+  if (!title || !content.trim()) return null;
+  return {
+    id: asText(raw.id) || newId(),
+    title,
+    content,
+    category: asText(raw.category).trim() || FALLBACK_CATEGORY,
+    notes: asText(raw.notes).trim(),
+    source: asText(raw.source),
+    url: /^https:\/\//.test(asText(raw.url)) ? raw.url : "",
+    updatedAt: Number.isFinite(raw.updatedAt) ? raw.updatedAt : 0
+  };
+}
+
+/* Built-in prompts live in catalog.js and are never copied to localStorage, which
+   is too small for them. Negative timestamps keep them in order below your own.
+   Editing one saves a copy under the same id; deleting one records its id. */
+const CATALOG = (window.PROMPT_CATALOG || [])
+  .map((raw, i) => normalizePrompt({ ...raw, updatedAt: -1 - i }))
+  .filter(Boolean);
+const CATALOG_SET = new Set(CATALOG);
+const isOwn = prompt => !CATALOG_SET.has(prompt);
+
+function loadPrompts() {
+  const own = loadOwnPrompts();
+  let hidden = [];
+  try { hidden = JSON.parse(localStorage.getItem(HIDDEN_KEY)) || []; } catch {}
+  const skip = new Set([...hidden, ...own.map(p => p.id)]);
+  return [...own, ...CATALOG.filter(p => !skip.has(p.id))];
+}
+
+function loadOwnPrompts() {
+  let stored = null;
+  try { stored = localStorage.getItem(STORAGE_KEY); } catch { return [...SAMPLES]; }
+  if (stored === null) return [...SAMPLES];
+  try {
+    return JSON.parse(stored).map(normalizePrompt).filter(Boolean);
+  } catch {
+    // Unreadable data: set it aside instead of letting the next save destroy it.
+    try { localStorage.setItem(STORAGE_KEY + ".unreadable", stored); } catch {}
+    return [...SAMPLES];
+  }
+}
+
+/** Save first, then update memory, so the screen never shows unsaved data. */
+function commit(nextPrompts) {
+  try {
+    const ids = new Set(nextPrompts.map(p => p.id));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(nextPrompts.filter(isOwn)));
+    localStorage.setItem(HIDDEN_KEY, JSON.stringify(CATALOG.filter(p => !ids.has(p.id)).map(p => p.id)));
+  } catch {
+    return false;
+  }
+  state.prompts = nextPrompts;
+  render();
+  return true;
+}
+
+const SAVE_FAILED = "Couldn't save. Browser storage is full or turned off. Export your library to keep a copy.";
+
+/* ============================================================
+   State and selectors
+   ============================================================ */
+const state = { prompts: loadPrompts(), query: "", category: null, source: "", limit: PAGE_SIZE }; // null / "" = all
+let viewingId = null;
+let editingId = null;
+let formSnapshot = "";
+
+const $ = id => document.getElementById(id);
+const findPrompt = id => state.prompts.find(p => p.id === id);
+const sameText = (a, b) => a.toLowerCase() === b.toLowerCase();
+
+/** Defaults first, then custom categories alphabetically. */
+function allCategories() {
+  const custom = [...new Set(state.prompts.map(p => p.category))]
+    .filter(c => !DEFAULT_CATEGORIES.includes(c))
+    .sort((a, b) => a.localeCompare(b));
+  return [...DEFAULT_CATEGORIES, ...custom];
+}
+
+/** Reuse existing capitalisation, so "coding" and "Coding" stay one category. */
+const canonicalCategory = (name, known = allCategories()) =>
+  known.find(c => sameText(c, name)) || name;
+
+/** Every word must appear somewhere in the title, content or category. */
+const searchText = new WeakMap(); // lower-cased text, cached to keep typing fast
+function matchesQuery(prompt, words) {
+  let haystack = searchText.get(prompt);
+  if (haystack === undefined) {
+    haystack = `${prompt.title}\n${prompt.content}\n${prompt.category}`.toLowerCase();
+    searchText.set(prompt, haystack);
+  }
+  return words.every(word => haystack.includes(word));
+}
+const queryWords = () => state.query.toLowerCase().split(/\s+/).filter(Boolean);
+
+const matchesSource = p =>
+  state.source === "" || (state.source === MINE ? isOwn(p) : p.source === state.source);
+
+/** Prompts matching the search and source, before the category filter. */
+function searchResults() {
+  const words = queryWords();
+  return state.prompts.filter(p => matchesSource(p) && matchesQuery(p, words));
+}
+
+const isVisible = p =>
+  (state.category === null || p.category === state.category) &&
+  matchesSource(p) && matchesQuery(p, queryWords());
+
+/* ============================================================
+   Rendering (textContent only, so prompt text is never run as HTML)
+   ============================================================ */
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  if (tag === "button") node.type = "button";
+  return node;
+}
+
+function render() {
+  if (state.category !== null && !state.prompts.some(p => p.category === state.category)) {
+    state.category = null;
+  }
+  const matching = searchResults();
+  renderSources();
+  renderPills(matching);
+  const visible = matching
+    .filter(p => state.category === null || p.category === state.category)
+    .sort((a, b) => b.updatedAt - a.updatedAt);
+  $("grid").replaceChildren(...visible.slice(0, state.limit).map(createCard));
+  $("more").hidden = visible.length <= state.limit;
+  $("more-btn").textContent = `Show more (${visible.length - state.limit} left)`;
+  $("grid").hidden = visible.length === 0;
+  $("result-count").textContent = `${visible.length} ${visible.length === 1 ? "prompt" : "prompts"} found`;
+  renderEmptyState(visible.length === 0);
+}
+
+function renderSources() {
+  const sources = [...new Set(CATALOG.map(p => p.source))];
+  $("source").hidden = sources.length === 0;
+  const options = [["", "All sources"], [MINE, "My prompts"], ...sources.map(s => [s, s])];
+  $("source").replaceChildren(...options.map(([value, label]) => {
+    const option = el("option", "", label);
+    option.value = value;
+    return option;
+  }));
+  $("source").value = state.source;
+}
+
+function renderPills(matching) {
+  const present = new Set(state.prompts.filter(matchesSource).map(p => p.category));
+  if (state.category !== null) present.add(state.category);
+  const used = allCategories().filter(c => present.has(c));
+  const focused = document.activeElement?.closest?.("#pills .pill")?.dataset.category;
+
+  $("pills").replaceChildren(...[null, ...used].map(category => {
+    const count = category === null
+      ? matching.length
+      : matching.filter(p => p.category === category).length;
+    const pill = el("button", "pill", category ?? "All");
+    pill.dataset.category = category === null ? "all" : "c:" + category;
+    pill.setAttribute("aria-pressed", String(state.category === category));
+    pill.append(el("span", "count", count));
+    pill.addEventListener("click", () => { state.category = category; state.limit = PAGE_SIZE; render(); });
+    return pill;
+  }));
+
+  if (focused) [...$("pills").children].find(p => p.dataset.category === focused)?.focus();
+}
+
+function createCard(prompt) {
+  const card = el("article", "card");
+  card.dataset.id = prompt.id;
+
+  const heading = el("h2");
+  const open = el("button", "card-open", prompt.title);
+  open.addEventListener("click", () => openView(prompt.id));
+  heading.append(open);
+
+  const label = el("div");
+  label.append(el("span", "category", prompt.category));
+  if (prompt.source) label.append(el("span", "origin", prompt.source));
+
+  card.append(
+    label,
+    heading,
+    el("p", "preview", prompt.content.trim().slice(0, 600).replace(/\n{2,}/g, "\n"))
+  );
+  if (prompt.notes) card.append(el("p", "card-notes", prompt.notes));
+
+  const copy = el("button", "btn copy", "Copy");
+  const edit = el("button", "btn quiet", "Edit");
+  const remove = el("button", "btn quiet danger", "Delete");
+  copy.addEventListener("click", () => copyPrompt(prompt.content, copy));
+  edit.addEventListener("click", () => openForm(prompt.id));
+  remove.addEventListener("click", () => deletePrompt(prompt.id));
+
+  const actions = el("div", "card-actions");
+  actions.append(copy, edit, remove);
+  card.append(actions);
+  return card;
+}
+
+function renderEmptyState(show) {
+  $("empty").hidden = !show;
+  if (!show) return;
+  const libraryEmpty = state.prompts.length === 0;
+  const byWords = state.query ? `No prompts match “${state.query}”` : "No prompts here yet";
+  const where = state.category ? ` in ${state.category}` : "";
+  $("empty-title").textContent = libraryEmpty
+    ? "Your library is empty"
+    : byWords + where;
+  $("empty-text").textContent = libraryEmpty
+    ? "Save a prompt you use often, or import a library you exported earlier."
+    : "Try fewer or different words, or clear the filters to see everything.";
+  $("empty-btn").textContent = libraryEmpty ? "Add your first prompt" : "Clear search and filters";
+}
+
+function clearFilters() {
+  state.query = "";
+  state.category = null;
+  state.source = "";
+  state.limit = PAGE_SIZE;
+  $("search").value = "";
+  render();
+}
+
+function focusCard(id) {
+  const card = [...$("grid").children].find(c => c.dataset.id === id);
+  (card?.querySelector(".card-open") || $("search")).focus();
+}
+
+/* ============================================================
+   Copy
+   ============================================================ */
+async function writeClipboard(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    // Older method, for browsers that block the clipboard API on local files.
+    const previous = document.activeElement;
+    const area = el("textarea", "sr-only");
+    area.value = text;
+    (document.querySelector("dialog[open]") || document.body).append(area);
+    area.select();
+    let ok = false;
+    try { ok = document.execCommand("copy"); } catch {}
+    area.remove();
+    previous?.focus();
+    return ok;
+  }
+}
+
+async function copyPrompt(text, button) {
+  const ok = await writeClipboard(text);
+  button.textContent = ok ? "Copied!" : "Copy failed";
+  clearTimeout(button.resetTimer);
+  button.resetTimer = setTimeout(() => { button.textContent = "Copy"; }, 1600);
+  if (ok) $("result-count").textContent = "Copied to clipboard";
+}
+
+/* ============================================================
+   View dialog
+   ============================================================ */
+function openView(id) {
+  const prompt = findPrompt(id);
+  if (!prompt) return;
+  viewingId = id;
+  $("view-category").textContent = prompt.category;
+  $("view-source").hidden = !prompt.source;
+  $("view-source").textContent = prompt.source;
+  prompt.url ? $("view-source").href = prompt.url : $("view-source").removeAttribute("href");
+  $("view-title").textContent = prompt.title;
+  $("view-content").textContent = prompt.content;
+  $("view-notes").hidden = !prompt.notes;
+  $("view-notes-text").textContent = prompt.notes;
+  clearTimeout($("view-copy").resetTimer);
+  $("view-copy").textContent = "Copy";
+  $("view-dialog").showModal();
+  $("view-dialog").querySelector(".panel-body").scrollTop = 0;
+  $("view-copy").focus({ preventScroll: true });
+}
+
+$("view-close").addEventListener("click", () => $("view-dialog").close());
+$("view-dialog").addEventListener("mousedown", e => {
+  if (e.target === $("view-dialog")) $("view-dialog").close(); // backdrop
+});
+$("view-copy").addEventListener("click", () => copyPrompt($("view-content").textContent, $("view-copy")));
+$("view-edit").addEventListener("click", () => { $("view-dialog").close(); openForm(viewingId); });
+$("view-delete").addEventListener("click", () => { $("view-dialog").close(); deletePrompt(viewingId); });
+
+/* ============================================================
+   Add / edit form
+   ============================================================ */
+const FIELDS = ["title", "content", "category", "notes"];
+const readForm = () => Object.fromEntries(FIELDS.map(f => [f, $("f-" + f).value]));
+
+function openForm(id = null) {
+  const prompt = id ? findPrompt(id) : null;
+  if (id && !prompt) return;
+  editingId = id;
+  $("form-title").textContent = prompt ? "Edit prompt" : "New prompt";
+  const values = prompt || { title: "", content: "", category: state.category || "", notes: "" };
+  FIELDS.forEach(f => {
+    $("f-" + f).value = values[f];
+    $("f-" + f).removeAttribute("aria-invalid");
+  });
+  $("form-error").textContent = "";
+  $("suggestions").replaceChildren(...allCategories().map(category => {
+    const chip = el("button", "pill", category);
+    chip.addEventListener("click", () => { $("f-category").value = category; updateChips(); });
+    return chip;
+  }));
+  updateChips();
+  formSnapshot = JSON.stringify(readForm());
+  $("form-dialog").showModal();
+  $("form").querySelector(".panel-body").scrollTop = 0;
+  $("f-title").focus();
+}
+
+function updateChips() {
+  const current = $("f-category").value.trim();
+  for (const chip of $("suggestions").children) {
+    chip.setAttribute("aria-pressed", String(sameText(chip.textContent, current)));
+  }
+}
+
+function closeForm() {
+  const dirty = JSON.stringify(readForm()) !== formSnapshot;
+  if (dirty && !confirm("Discard your unsaved changes?")) return;
+  $("form-dialog").close();
+}
+
+function submitForm() {
+  const values = readForm();
+  const missing = ["title", "content"].filter(f => !values[f].trim());
+  ["title", "content"].forEach(f => $("f-" + f).setAttribute("aria-invalid", String(missing.includes(f))));
+  if (missing.length) {
+    $("form-error").textContent = missing.length === 2
+      ? "Add a title and the prompt text to save."
+      : missing[0] === "title" ? "Add a title to save." : "Add the prompt text to save.";
+    $("f-" + missing[0]).focus();
+    return;
+  }
+
+  const original = editingId ? findPrompt(editingId) : null;
+  const saved = normalizePrompt({
+    source: original?.source,
+    url: original?.url,
+    ...values,
+    id: editingId || newId(),
+    category: canonicalCategory(values.category.trim() || FALLBACK_CATEGORY),
+    updatedAt: Date.now()
+  });
+  if (!commit([...state.prompts.filter(p => p.id !== saved.id), saved])) {
+    $("form-error").textContent = SAVE_FAILED;
+    return;
+  }
+  $("form-dialog").close();
+  if (!isVisible(saved)) clearFilters(); // never hide what was just saved
+  focusCard(saved.id);
+  showToast(editingId ? "Changes saved" : "Prompt saved");
+}
+
+$("form").addEventListener("submit", e => { e.preventDefault(); submitForm(); });
+$("form-cancel").addEventListener("click", closeForm);
+$("f-category").addEventListener("input", updateChips);
+$("form-dialog").addEventListener("cancel", e => { e.preventDefault(); closeForm(); });
+$("form-dialog").addEventListener("keydown", e => {
+  if (e.key === "Escape" && !e.isComposing) { e.preventDefault(); closeForm(); }
+  if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); submitForm(); }
+});
+
+/* ============================================================
+   Delete, with undo
+   ============================================================ */
+function deletePrompt(id) {
+  const prompt = findPrompt(id);
+  if (!prompt) return;
+  if (!commit(state.prompts.filter(p => p.id !== id))) return showToast(SAVE_FAILED);
+  $("search").focus({ preventScroll: true });
+  showToast(`Deleted “${prompt.title.slice(0, 40)}${prompt.title.length > 40 ? "…" : ""}”`, () => {
+    if (!findPrompt(id) && !commit([...state.prompts, prompt])) return showToast(SAVE_FAILED);
+    focusCard(id);
+  });
+}
+
+/* ============================================================
+   Export / import
+   ============================================================ */
+/** Exports your own and edited prompts. The built-in ones travel in catalog.js. */
+function exportLibrary() {
+  const own = state.prompts.filter(isOwn);
+  const data = { app: "claude-prompt-library", version: 1, exportedAt: new Date().toISOString(), prompts: own };
+  const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
+  const link = el("a");
+  link.href = url;
+  link.download = `claude-prompts-${data.exportedAt.slice(0, 10)}.json`;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+  showToast(`Exported ${own.length} of your own ${own.length === 1 ? "prompt" : "prompts"}` +
+    (CATALOG.length ? ". Built-in prompts stay in catalog.js." : ""));
+}
+
+/**
+ * Merge a file into the library. Nothing is removed: new prompts are added, and
+ * when both sides have the same prompt the more recently edited copy wins.
+ */
+async function importLibrary(file) {
+  let list;
+  try {
+    const data = JSON.parse(await file.text());
+    list = Array.isArray(data) ? data : data.prompts;
+    if (!Array.isArray(list)) throw new Error("No prompt list");
+  } catch {
+    return showToast("That file isn't a prompt library. Choose a JSON file exported from here.");
+  }
+
+  const merged = new Map(state.prompts.map(p => [p.id, p]));
+  const known = allCategories();
+  let added = 0, updated = 0, unchanged = 0, invalid = 0;
+
+  for (const raw of list) {
+    const prompt = normalizePrompt(raw);
+    if (!prompt) { invalid++; continue; }
+    prompt.category = canonicalCategory(prompt.category, known);
+    if (!known.includes(prompt.category)) known.push(prompt.category);
+
+    const existing = merged.get(prompt.id);
+    const duplicate = !existing &&
+      [...merged.values()].some(p => p.title === prompt.title && p.content === prompt.content);
+    if (duplicate || (existing && existing.updatedAt >= prompt.updatedAt)) { unchanged++; continue; }
+    existing ? updated++ : added++;
+    merged.set(prompt.id, prompt);
+  }
+
+  if ((added || updated) && !commit([...merged.values()])) return showToast(SAVE_FAILED);
+  if (added || updated) clearFilters();
+  const parts = [`${added} added`];
+  if (updated) parts.push(`${updated} updated`);
+  if (unchanged) parts.push(`${unchanged} already here`);
+  if (invalid) parts.push(`${invalid} skipped (missing title or text)`);
+  showToast("Import finished: " + parts.join(", "));
+}
+
+$("export-btn").addEventListener("click", exportLibrary);
+$("import-btn").addEventListener("click", () => $("import-file").click());
+$("import-file").addEventListener("change", async e => {
+  const file = e.target.files[0];
+  if (file) await importLibrary(file);
+  e.target.value = ""; // allow choosing the same file again
+});
+
+/* ============================================================
+   Toast
+   ============================================================ */
+let toastTimer;
+function showToast(message, onUndo) {
+  clearTimeout(toastTimer);
+  $("toast-text").textContent = message;
+  $("toast-btn").hidden = !onUndo;
+  $("toast-btn").onclick = () => { $("toast").hidden = true; onUndo(); };
+  $("toast").hidden = false;
+  toastTimer = setTimeout(() => { $("toast").hidden = true; }, onUndo ? 8000 : 4000);
+}
+
+/* ============================================================
+   Theme
+   ============================================================ */
+function applyTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  const label = `Switch to ${theme === "dark" ? "light" : "dark"} mode`;
+  $("theme-btn").setAttribute("aria-label", label);
+  $("theme-btn").title = label;
+}
+$("theme-btn").addEventListener("click", () => {
+  const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+  applyTheme(next);
+  try { localStorage.setItem(THEME_KEY, next); } catch {}
+});
+
+/* ============================================================
+   Search, shortcuts, startup
+   ============================================================ */
+$("search").addEventListener("input", e => { state.query = e.target.value.trim(); state.limit = PAGE_SIZE; render(); });
+$("source").addEventListener("change", e => { state.source = e.target.value; state.limit = PAGE_SIZE; render(); });
+$("more-btn").addEventListener("click", () => {
+  const next = $("grid").children.length;
+  state.limit += PAGE_SIZE;
+  render();
+  $("grid").children[next]?.querySelector(".card-open").focus({ preventScroll: true });
+});
+$("new-btn").addEventListener("click", () => openForm());
+$("empty-btn").addEventListener("click", () => {
+  if (state.prompts.length === 0) return openForm();
+  clearFilters();
+  $("search").focus();
+});
+document.addEventListener("keydown", e => {
+  const typing = e.target.closest?.("input, textarea");
+  if (e.key === "/" && !typing && !e.metaKey && !e.ctrlKey && !document.querySelector("dialog[open]")) {
+    e.preventDefault();
+    $("search").focus();
+  }
+});
+// Keep several open tabs in step, so one never overwrites another's changes.
+window.addEventListener("storage", e => {
+  if (e.key === STORAGE_KEY || e.key === HIDDEN_KEY) { state.prompts = loadPrompts(); render(); }
+});
+
+applyTheme(document.documentElement.dataset.theme);
+render();
+</script>
+</body>
+</html>

@@ -25,13 +25,25 @@
 | Super Video Prompt | https://github.com/megaartaiking-cmd/super-video-generation-prompt | MIT, Copyright (c) 2026 megaartaiking-cmd |
 | Muse Tools | https://github.com/globalbob/muse_tools | MIT, Copyright (c) 2026 Brian Varner |
 | job.ai | https://github.com/dhonitheja/job.ai | MIT, Copyright (c) 2026 Sai Teja Ragula |
+| Muse Hub | https://github.com/Atlas-Agents-Hub/muse-hub | MIT, Copyright (c) 2026 Muse AI Agent Presets contributors |
+| NotebookLM Prompt Architect | https://github.com/arlinamid/notebooklm-browser-plugin | MIT, Copyright (c) 2026 János Rózsavölgyi (arlinamid). Templates credited to other people are left out. |
+| Gemini Visual Gems | https://github.com/AIwork4me/awesome-gemini-visual-gems | MIT, Copyright (c) 2026 awesome-gemini-visual-gems |
+| Perplexity Prompt Expander | https://github.com/expositions/perplexity-prompt-expander | MIT, Copyright (c) 2026 Nils Erich |
+| Research Paper Writing | https://github.com/UW-CPAMI/research-paper-writing-skill | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), UW-CPAMI, with parts adapted from others as listed in its [notice](https://github.com/UW-CPAMI/research-paper-writing-skill/blob/main/NOTICE.md). Titles were shortened. |
 | Meta Muse cookbook | https://github.com/meta-models/meta-oss-cookbook | [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0) |
 
 Changes made: multi-step prompts were joined into one entry, line breaks were tidied, some titles were shortened, and `${name:default}` placeholders were rewritten as `[name: default]`. None of these sources endorse this library.
 
 ## Daily additions
 
-`catalog-daily.js` grows every day through `.github/workflows/daily-prompts.yml`, which adds up to 10 prompts from prompts.chat, IntelCue and Awesome Muse Connectors. They pass automatic filters but nobody reviews them first. To remove one for good, delete it from `catalog-daily.js` and add its id to `scripts/blocked.txt`.
+`catalog-daily.js` grows every day through `.github/workflows/daily-prompts.yml`, which adds up to 10 prompts from these sources:
+
+- Muse: Everything Muse, Awesome Muse Connectors, Muse Hub (each starter's fields are joined into one prompt)
+- Perplexity: IntelCue, Perplexity Prompt Expander, Research Paper Writing (written for any assistant, Perplexity included)
+- Gemini: NotebookLM Prompt Architect, Gemini Visual Gems
+- Any platform: prompts.chat
+
+They pass automatic filters but nobody reviews them first. To remove one for good, delete it from `catalog-daily.js` and add its id to `scripts/blocked.txt`.
 
 ## MIT License
 

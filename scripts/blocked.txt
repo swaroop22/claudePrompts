@@ -1,2 +1,7 @@
 # Prompt ids the daily update must never add, one per line.
 # Find an id in catalog-daily.js, for example: prompts-chat/some-title
+# Adverts for paid products:
+awesome-muse-connectors/persistent-coach-agent
+awesome-muse-connectors/prayer-keeper-lite-agent
+# Title says nothing about the prompt:
+gemini-visual-gems/system-instructions

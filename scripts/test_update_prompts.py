@@ -41,10 +41,45 @@ class Choosing(unittest.TestCase):
         many = [candidate(f"Meal planner number {i}", BODY + f"Version {i}") for i in range(30)]
         self.assertEqual(len(u.choose(many, [], set(), 10, 1)[0]), 2)  # two per category at most
 
+    def test_every_platform_gets_a_place(self):
+        general = [candidate(f"Meal planner number {i}", BODY + f"Version {i}", category=f"c{i}") for i in range(30)]
+        others = [candidate(f"{name} planner number {i}", BODY + f"{name} {i}", platform=name)
+                  for name in ("Muse", "Gemini", "Perplexity") for i in range(9)]
+        platforms = [p["platform"] for p in u.choose(general + others, [], set(), 10, 1)[0]]
+        self.assertEqual([platforms.count(name) for name in ("General", "Muse", "Gemini", "Perplexity")], [4, 2, 2, 2])
+
     def test_platform(self):
         self.assertEqual(u.pick_platform("Use Gemini for this"), "Gemini")
         self.assertEqual(u.pick_platform("Works in ChatGPT and Claude"), "General")
         self.assertEqual(u.pick_platform("Find your muse"), "General")
+
+
+class Parsing(unittest.TestCase):
+    def test_section_prompt_keeps_headings_inside_the_fence(self):
+        text = "# Title\n\n## Prompt\n\n```text\n## Role\nHelp me\n```\n\n## Notes\nNo"
+        self.assertEqual(list(u.section_prompt(text, "")), [("Title", "## Role\nHelp me\n")])
+        self.assertEqual(list(u.section_prompt("# Title\n## Prompt\n> Help\n> me\n## Notes\nNo", "")), [("Title", "Help\nme\n")])
+
+    def test_whole_file(self):
+        self.assertEqual(list(u.whole_file("Help me.\n# Rules", "prompts/chief-of-staff.md")), [("Chief of staff", "Help me.\n# Rules")])
+        self.assertEqual(list(u.whole_file("# Title\nHelp me", "a.md")), [("Title", "\nHelp me")])
+
+    def test_labelled_prompts(self):
+        text = "**C-D2. Statistics**\n\n```text\nOne\n```\n\n**Prompt: Second one**\n\n```\nTwo\n```\n"
+        self.assertEqual(list(u.labelled_prompts(text, "")), [("Statistics", "One\n"), ("Second one", "Two\n")])
+
+    def test_original_templates_only(self):
+        body = "# Title\n## Prompt\n```\nHelp\n```\n"
+        self.assertEqual(len(list(u.original_templates('---\nsource: "Custom - Original"\n---\n' + body, ""))), 1)
+        self.assertEqual(list(u.original_templates('---\nsource: "Someone Else"\n---\n' + body, "")), [])
+
+    def test_muse_starters_skips_ones_that_need_files(self):
+        item = {"title": "Planner", "purpose": "Plan.", "first_task": "Plan today.", "output": "A plan.",
+                "onboarding": ["Ask."], "acceptance": ["a", "Check."], "tone": "Calm."}
+        broken = {**item, "onboarding": ["Fill in INPUTS.json"]}
+        found = list(u.muse_starters(u.json.dumps([item, broken]), ""))
+        self.assertEqual(len(found), 1)
+        self.assertIn("- Ask.\n- Check.", found[0][1])
 
 
 class Saving(unittest.TestCase):

@@ -11,6 +11,7 @@ Uses only the Python standard library.
 import argparse
 import csv
 import io
+import itertools
 import json
 import re
 import sys
@@ -28,16 +29,10 @@ DAILY_HEADER = ("/* Prompts added by the daily update (scripts/update_prompts.py
 BLOCKED = ROOT / "scripts" / "blocked.txt"
 
 MIN_LENGTH, MAX_LENGTH = 300, 6000
+MIN_LENGTH_CURATED = 180  # for REPOS, whose short prompts were checked and are fine
 MIN_TITLE, MAX_TITLE = 10, 80
 MAX_DOWNLOAD = 60 * 1024 * 1024
 
-# Collections where each Markdown file holds one prompt under a "## Prompt" heading.
-REPOS = [
-    {"repo": "IntelCue/competitive-intelligence-prompts", "folder": "prompts/",
-     "source": "IntelCue", "platform": "Perplexity", "category": "Business", "suffix": ""},
-    {"repo": "Anil-matcha/awesome-muse-connectors", "folder": "templates/",
-     "source": "Awesome Muse Connectors", "platform": "Muse", "category": "Productivity", "suffix": " agent"},
-]
 PROMPTS_CHAT = "https://raw.githubusercontent.com/f/prompts.chat/main/prompts.csv"
 
 # Nobody reviews prompts before they go live, so these filters are deliberately strict.
@@ -132,9 +127,9 @@ def write_daily(prompts):
     temporary.replace(DAILY)
 
 
-def reject_reason(title, content):
+def reject_reason(title, content, shortest=MIN_LENGTH):
     text = f"{title}\n{content}"
-    if not MIN_LENGTH <= len(content) <= MAX_LENGTH:
+    if not shortest <= len(content) <= MAX_LENGTH:
         return "length"
     if not MIN_TITLE <= len(title) <= MAX_TITLE or len(title.split()) < 2:
         return "title length"
@@ -193,48 +188,129 @@ def from_prompts_chat():
                "source": "prompts.chat", "url": "https://github.com/f/prompts.chat"}
 
 
-def from_repo(repo):
+def section_prompt(text, path):
+    """One prompt under a "## Prompt" heading, fenced or quoted."""
+    title = re.search(r"^# (.+)$", text, re.M)
+    # Look for the fence first: a fenced prompt can contain headings of its own.
+    fenced = re.search(r"^## Prompt\s*\n\s*^(`{3,})\w*\n(.*?)^\1\s*$", text, re.S | re.M)
+    quoted = re.search(r"^## Prompt\s*\n(.*?)(?=^## |\Z)", text, re.S | re.M)
+    if title and quoted:
+        yield title[1], fenced[2] if fenced else re.sub(r"^> ?", "", quoted[1], flags=re.M)
+
+
+def whole_file(text, path):
+    """The whole file is the prompt, titled by its first heading or its file name."""
+    title = re.match(r"\s*# (.+)$", text, re.M)
+    if title:
+        yield title[1], text[title.end():]
+    else:
+        yield Path(path).stem.replace("-", " ").capitalize(), text
+
+
+def labelled_prompts(text, path):
+    """Several prompts per file: a bold label, then a fenced block."""
+    for label, content in re.findall(r"^\*\*(?:[A-Z-]+\d+\. |Prompt: )?([^*\n]+)\*\*\s*\n```\w*\n(.*?)^```", text, re.S | re.M):
+        yield label, content
+
+
+def original_templates(text, path):
+    """Skip templates credited to other people; the repo's licence may not cover those."""
+    credit = re.search(r'^source: *"?([^"\n]+)', text, re.M)
+    if credit and re.match(r"(custom|original|library)\b", credit[1], re.I):
+        yield from section_prompt(text, path)
+
+
+def muse_starters(text, path):
+    for item in json.loads(text):
+        # Starters built around a workflow need files that only exist in that repo.
+        if "INPUTS.json" in json.dumps(item) or "included workflow" in item["first_task"]:
+            continue
+        steps = "\n".join(f"- {step}" for step in item["onboarding"] + item["acceptance"][1:])
+        yield item["title"], (f"{item['purpose']}\n\nFirst task: {item['first_task']}\n\n"
+                              f"What to give me: {item['output']}\n\nHow to work:\n{steps}\n\nTone: {item['tone']}")
+
+
+# "files" is a pattern for a repo's Markdown files; "file" is one file, read without the rest of the repo.
+REPOS = [
+    {"repo": "iamaanahmad/everything-muse", "files": r"prompts/(?!README)[\w-]+\.md", "parse": whole_file,
+     "source": "Everything Muse", "platform": "Muse"},
+    {"repo": "Anil-matcha/awesome-muse-connectors", "files": r"templates/.+\.md", "parse": section_prompt,
+     "source": "Awesome Muse Connectors", "platform": "Muse", "category": "Productivity", "suffix": " agent"},
+    {"repo": "Atlas-Agents-Hub/muse-hub", "file": "collections/muse-starters-v1/starters.json", "parse": muse_starters,
+     "source": "Muse Hub", "platform": "Muse"},
+    {"repo": "expositions/perplexity-prompt-expander", "files": r"docs/.+\.md", "parse": labelled_prompts,
+     "source": "Perplexity Prompt Expander", "platform": "Perplexity", "category": "Research"},
+    {"repo": "IntelCue/competitive-intelligence-prompts", "files": r"prompts/.+\.md", "parse": section_prompt,
+     "source": "IntelCue", "platform": "Perplexity", "category": "Business"},
+    {"repo": "UW-CPAMI/research-paper-writing-skill", "file": "prompts/drafting-prompts.md", "parse": labelled_prompts,
+     "source": "Research Paper Writing", "platform": "Perplexity", "category": "Research", "suffix": " (research paper)",
+     "notes": "Written for any assistant, Perplexity included. Attach your paper or notes first."},
+    {"repo": "arlinamid/notebooklm-browser-plugin", "files": r"templates/en/.+\.md", "parse": original_templates,
+     "source": "NotebookLM Prompt Architect", "platform": "Gemini", "category": "Research",
+     "notes": "For NotebookLM. Add your sources first."},
+    {"repo": "AIwork4me/awesome-gemini-visual-gems", "files": r"prompts/\d.+\.md", "parse": whole_file,
+     "source": "Gemini Visual Gems", "platform": "Gemini", "category": "Images & Video",
+     "notes": "Paste as the instructions of a Gemini Gem."},
+]
+
+
+def repo_files(repo):
+    if "file" in repo:
+        yield download(f"https://raw.githubusercontent.com/{repo['repo']}/HEAD/{repo['file']}").decode("utf-8"), repo["file"]
+        return
     archive = tarfile.open(fileobj=io.BytesIO(download(f"https://codeload.github.com/{repo['repo']}/tar.gz/HEAD")))
     for member in archive:  # read in memory; nothing is extracted to disk
         path = member.name.split("/", 1)[-1]
-        if not (member.isfile() and path.startswith(repo["folder"]) and path.endswith(".md")):
-            continue
-        text = archive.extractfile(member).read().decode("utf-8", "replace")
-        title = re.search(r"^# (.+)$", text, re.M)
-        section = re.search(r"^## Prompt\s*\n(.*?)(?=^## |\Z)", text, re.S | re.M)
-        if not (title and section):
-            continue
-        fenced = re.search(r"^```\w*\n(.*?)^```", section[1], re.S | re.M)
-        content = fenced[1] if fenced else re.sub(r"^> ?", "", section[1], flags=re.M)
-        yield {"platform": repo["platform"], "title": title[1].strip() + repo["suffix"], "content": content.strip(),
-               "category": repo["category"], "notes": "",
-               "source": repo["source"], "url": f"https://github.com/{repo['repo']}"}
+        if member.isfile() and re.fullmatch(repo["files"], path):
+            yield archive.extractfile(member).read().decode("utf-8", "replace"), path
+
+
+def from_repo(repo):
+    for text, path in repo_files(repo):
+        for title, content in repo["parse"](text.replace("\r\n", "\n"), path):
+            title = re.sub(r"^\W+|\s+V\d[\d.]*$", "", title.strip()).rstrip(".") + repo.get("suffix", "")
+            content = content.strip()
+            category = repo.get("category")
+            if not category or VISUAL.search(content):
+                category = pick_category(title, content)
+            yield {"platform": repo["platform"], "title": title, "content": content,
+                   "category": category, "notes": repo.get("notes", ""),
+                   "source": repo["source"], "url": f"https://github.com/{repo['repo']}"}
+
+
+def take_turns(candidates):
+    """Alternate between platforms so a source with few prompts is not crowded out."""
+    queues = {}
+    for candidate in candidates:
+        queues.setdefault(candidate["platform"], []).append(candidate)
+    return [c for turn in itertools.zip_longest(*queues.values()) for c in turn if c]
 
 
 def choose(candidates, existing, blocked, limit, now):
     ids = {p["id"] for p in existing} | blocked
     seen = {fingerprint(p["content"]) for p in existing}
     added, skipped = [], {}
-    # Keep each day varied, with room for prompts written for one particular AI.
+    # Keep each day varied: up to a fifth per platform, with General filling the gaps from different categories.
+    share = max(1, limit // 5)
     room = {"General": max(1, limit * 6 // 10)}
-    per_category = max(1, limit // 5)
-    for candidate in candidates:
+    for candidate in take_turns(candidates):
         if len(added) >= limit:
             break
         prompt_id = f"{slug(candidate['source'])}/{slug(candidate['title'])}"
         key = fingerprint(candidate["content"])
+        shortest = MIN_LENGTH if candidate["source"] == "prompts.chat" else MIN_LENGTH_CURATED
         reason = "already here" if prompt_id in ids or key in seen \
-            else reject_reason(candidate["title"], candidate["content"])
+            else reject_reason(candidate["title"], candidate["content"], shortest)
         if reason:
             skipped[reason] = skipped.get(reason, 0) + 1
             continue
-        platform, category = candidate["platform"], ("category", candidate["category"])
-        if room.get(platform, 1) < 1 or room.get(category, per_category) < 1:
+        platform = candidate["platform"]
+        category = (platform, candidate["category"])
+        if room.get(platform, share) < 1 or room.get(category, share) < 1:
             skipped["saved for another day"] = skipped.get("saved for another day", 0) + 1
             continue
-        if platform in room:
-            room[platform] -= 1
-        room[category] = room.get(category, per_category) - 1
+        for key_used in (platform, category):
+            room[key_used] = room.get(key_used, share) - 1
         ids.add(prompt_id)
         seen.add(key)
         added.append({"id": prompt_id, **candidate, "createdAt": now})

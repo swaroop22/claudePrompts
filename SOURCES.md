@@ -5,6 +5,7 @@
 | Source | Link | Licence |
 |---|---|---|
 | Anthropic | [Original prompt library](https://docs.anthropic.com/en/resources/prompt-library/library) (retired, read through the Internet Archive), [Claude Code prompt library](https://code.claude.com/docs/en/prompt-library), [Prompting best practices](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices) | Published documentation, no open licence found. Check Anthropic's terms before redistributing. |
+| Personal | Added by the owner of this library | n/a |
 | Useful AI Prompts | https://github.com/aj-geddes/useful-ai-prompts | MIT, Copyright (c) 2025 AJ Geddes |
 | Orca Prompt | https://github.com/Nethyric/Orca-Prompt | MIT, Copyright (c) 2026 Orca Prompt contributors |
 | Prompt Starter Pack | https://github.com/HumanKaylee/prompt-starter-pack | MIT, Copyright (c) 2026 HumanKaylee |

@@ -68,6 +68,11 @@ class Parsing(unittest.TestCase):
         text = "**C-D2. Statistics**\n\n```text\nOne\n```\n\n**Prompt: Second one**\n\n```\nTwo\n```\n"
         self.assertEqual(list(u.labelled_prompts(text, "")), [("Statistics", "One\n"), ("Second one", "Two\n")])
 
+    def test_numbered_prompts(self):
+        text = "# Prompts\n\n## 1. Hook writer (5 options)\n\n```\nOne\n```\n\n## 2. Shot to AI video prompt\n\n```\nTwo\n```\n"
+        self.assertEqual(list(u.numbered_prompts(text, "")), [("YouTube hook writer", "One\n"), ("Shot to AI video prompt", "Two\n")])
+        self.assertEqual(u.pick_category("Script engine", "You are a YouTube strategist"), "YouTube")
+
     def test_original_templates_only(self):
         body = "# Title\n## Prompt\n```\nHelp\n```\n"
         self.assertEqual(len(list(u.original_templates('---\nsource: "Custom - Original"\n---\n' + body, ""))), 1)

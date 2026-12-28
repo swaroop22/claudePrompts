@@ -61,6 +61,7 @@ PLACEHOLDER = re.compile(r"\[[A-Za-z][^\]\n]{1,80}\]|\{\{?[A-Za-z][^}\n]{0,60}\}
 LIST_ITEM = re.compile(r"^\s*(?:[-*\u2022]|\d+[.)])\s+\S", re.M)
 VISUAL = re.compile(r"\b(aspect ratio|photoreal\w*|cinematic|colou?r palette|close-up|wide shot|bokeh|brushstrokes?|"
                     r"camera (angle|movement|pan)|soft light\w*|image-to-video|negative prompt)\b", re.I)
+YOUTUBE = re.compile(r"\b(youtube|youtuber|faceless)\b", re.I)
 SKILL_FILE = re.compile(r"\A\s*(---\s*\n\s*)?name\s*[:=]", re.I)
 
 PLATFORMS = [
@@ -159,6 +160,8 @@ def pick_platform(text):
 
 
 def pick_category(title, content):
+    if YOUTUBE.search(title) or YOUTUBE.search(content[:300]):
+        return "YouTube"
     if VISUAL.search(content):
         return "Images & Video"
     for text in (title, content[:300]):
@@ -213,6 +216,13 @@ def labelled_prompts(text, path):
         yield label, content
 
 
+def numbered_prompts(text, path):
+    """Several prompts per file: a numbered heading, then a fenced block."""
+    for title, content in re.findall(r"^## \d+\. ([^\n]+)\n\s*^```\w*\n(.*?)^```", text, re.S | re.M):
+        title = re.sub(r"\s*\(.*\)$", "", title)
+        yield title if re.search(r"youtube|video", title, re.I) else f"YouTube {title[:1].lower()}{title[1:]}", content
+
+
 def original_templates(text, path):
     """Skip templates credited to other people; the repo's licence may not cover those."""
     credit = re.search(r'^source: *"?([^"\n]+)', text, re.M)
@@ -251,6 +261,9 @@ REPOS = [
     {"repo": "AIwork4me/awesome-gemini-visual-gems", "files": r"prompts/\d.+\.md", "parse": whole_file,
      "source": "Gemini Visual Gems", "platform": "Gemini", "category": "Images & Video",
      "notes": "Paste as the instructions of a Gemini Gem."},
+    {"repo": "aatef/youtube-automation-playbook", "files": r"prompts/(?!README)[\w-]+\.md", "parse": numbered_prompts,
+     "source": "YouTube Automation Playbook", "platform": "General", "category": "YouTube",
+     "notes": "For faceless channels. Replace everything in {braces}, and check facts before publishing."},
 ]
 
 
@@ -271,7 +284,7 @@ def from_repo(repo):
             title = re.sub(r"^\W+|\s+V\d[\d.]*$", "", title.strip()).rstrip(".") + repo.get("suffix", "")
             content = content.strip()
             category = repo.get("category")
-            if not category or VISUAL.search(content):
+            if category != "YouTube" and (not category or VISUAL.search(content)):
                 category = pick_category(title, content)
             yield {"platform": repo["platform"], "title": title, "content": content,
                    "category": category, "notes": repo.get("notes", ""),
@@ -345,6 +358,7 @@ def main():
     if failures == len(feeds):
         sys.exit("No source could be read")
 
+    candidates.sort(key=lambda c: c["category"] != "YouTube")  # rare, so take them as soon as they appear
     now = int(datetime.now(timezone.utc).timestamp() * 1000)
     added, skipped = choose(candidates, main_catalog + daily, blocked, args.limit, now)
     print("Skipped:", ", ".join(f"{count} {reason}" for reason, count in sorted(skipped.items())) or "none")

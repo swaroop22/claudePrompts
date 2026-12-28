@@ -25,6 +25,8 @@
 | Super Video Prompt | https://github.com/megaartaiking-cmd/super-video-generation-prompt | MIT, Copyright (c) 2026 megaartaiking-cmd |
 | Muse Tools | https://github.com/globalbob/muse_tools | MIT, Copyright (c) 2026 Brian Varner |
 | job.ai | https://github.com/dhonitheja/job.ai | MIT, Copyright (c) 2026 Sai Teja Ragula |
+| Original | Written for this library with Claude | n/a |
+| YouTube Automation Playbook | https://github.com/aatef/youtube-automation-playbook | MIT, Copyright (c) 2026 Aatef Tasneem. Titles were changed. |
 | Muse Hub | https://github.com/Atlas-Agents-Hub/muse-hub | MIT, Copyright (c) 2026 Muse AI Agent Presets contributors |
 | NotebookLM Prompt Architect | https://github.com/arlinamid/notebooklm-browser-plugin | MIT, Copyright (c) 2026 János Rózsavölgyi (arlinamid). Templates credited to other people are left out. |
 | Gemini Visual Gems | https://github.com/AIwork4me/awesome-gemini-visual-gems | MIT, Copyright (c) 2026 awesome-gemini-visual-gems |
@@ -41,7 +43,7 @@ Changes made: multi-step prompts were joined into one entry, line breaks were ti
 - Muse: Everything Muse, Awesome Muse Connectors, Muse Hub (each starter's fields are joined into one prompt)
 - Perplexity: IntelCue, Perplexity Prompt Expander, Research Paper Writing (written for any assistant, Perplexity included)
 - Gemini: NotebookLM Prompt Architect, Gemini Visual Gems
-- Any platform: prompts.chat
+- Any platform: prompts.chat, YouTube Automation Playbook
 
 They pass automatic filters but nobody reviews them first. To remove one for good, delete it from `catalog-daily.js` and add its id to `scripts/blocked.txt`.
 

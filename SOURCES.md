@@ -11,7 +11,23 @@
 | Prompt Starter Pack | https://github.com/HumanKaylee/prompt-starter-pack | MIT, Copyright (c) 2026 HumanKaylee |
 | Claude Code Prompts | https://github.com/repowise-dev/claude-code-prompts | MIT, Copyright (c) 2026 Swati Ahuja |
 | Paper Proofreading | https://github.com/LimHyungTae/awesome-claudecode-paper-proofreading | MIT, Copyright (c) 2026 Hyungtae Lim |
-| prompts.chat | https://github.com/f/prompts.chat | CC0 1.0 (selected prompts that mention Claude) |
+| prompts.chat | https://github.com/f/prompts.chat | CC0 1.0 (Claude: prompts that mention Claude. ChatGPT: the "I want you to act as" collection) |
+| Google Gemini docs | [Image generation](https://ai.google.dev/gemini-api/docs/image-generation), [Prompting strategies](https://ai.google.dev/gemini-api/docs/prompting-strategies) | Google. Its [site policies](https://developers.google.com/terms/site-policies) say developer documentation is largely CC BY 4.0, but these pages showed no licence notice when checked. |
+| Awesome Nano Banana | https://github.com/ZeroLu/awesome-nanobanana-pro | MIT, Copyright (c) 2025 ZeroLu. Original creators are credited in each prompt's notes. |
+| NotebookLM Slide Styles | https://github.com/serenakeyitan/awesome-notebookLM-prompts | MIT, Copyright (c) 2025 Serena |
+| Awesome Gemini Prompts | https://github.com/langgptai/awesome-gemini-prompts | CC0 1.0 |
+| Perplexity Prompts Guide | https://github.com/labeldekho/perplexity-prompts-guide | MIT, Copyright (c) 2026 labeldekho |
+| Comet Task Prompts | https://github.com/09Catho/comet-task-prompt | MIT, Copyright (c) 2025 the comet-task-prompt author |
+| IntelCue | https://github.com/IntelCue/competitive-intelligence-prompts | MIT, Copyright (c) 2026 IntelCue |
+| Muse AI Templates | https://github.com/MuseAiBot/MuseAi-Templates | MIT, Copyright (c) 2026 MuseAiBot |
+| Awesome Muse Connectors | https://github.com/Anil-matcha/awesome-muse-connectors | MIT, Copyright (c) 2026 Anil Chandra Naidu Matcha |
+| Everything Muse | https://github.com/iamaanahmad/everything-muse | MIT, Copyright (c) 2026 everything-muse contributors |
+| Super Video Prompt | https://github.com/megaartaiking-cmd/super-video-generation-prompt | MIT, Copyright (c) 2026 megaartaiking-cmd |
+| Muse Tools | https://github.com/globalbob/muse_tools | MIT, Copyright (c) 2026 Brian Varner |
+| job.ai | https://github.com/dhonitheja/job.ai | MIT, Copyright (c) 2026 Sai Teja Ragula |
+| Meta Muse cookbook | https://github.com/meta-models/meta-oss-cookbook | [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0) |
+
+Changes made: multi-step prompts were joined into one entry, line breaks were tidied, some titles were shortened, and `${name:default}` placeholders were rewritten as `[name: default]`. None of these sources endorse this library.
 
 ## MIT License
 

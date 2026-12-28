@@ -168,6 +168,7 @@
     background: var(--tint); border-color: var(--tone); color: var(--tone);
   }
   .platforms + .pills { margin-top: 12px; }
+  .daily { margin: -8px 0 16px; font-size: 14px; color: var(--muted); }
   .usage { margin-top: auto; padding-top: 14px; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
   .log {
     display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px;
@@ -313,6 +314,7 @@
   <div class="pills main-pills" id="pills" role="group" aria-label="Filter by category"></div>
   <p class="sr-only" id="result-count" role="status"></p>
 
+  <p class="daily" id="daily" hidden></p>
   <div class="grid" id="grid"></div>
   <div class="more" id="more" hidden><button class="btn" id="more-btn" type="button">Show more</button></div>
   <section class="empty" id="empty" hidden>
@@ -387,8 +389,10 @@
 
 <div role="status"><div id="toast" hidden><span id="toast-text"></span><button id="toast-btn" type="button">Undo</button></div></div>
 
-<!-- Built-in prompt collection. The app still works if this file is missing. -->
+<!-- Built-in prompt collection. The app still works if these files are missing. -->
 <script src="catalog.js"></script>
+<!-- Added to every day by .github/workflows/daily-prompts.yml -->
+<script src="catalog-daily.js"></script>
 <script>
 "use strict";
 
@@ -516,10 +520,10 @@ function normalizePrompt(raw) {
   };
 }
 
-/* Built-in prompts live in catalog.js and are never copied to localStorage, which
+/* Built-in prompts live in catalog.js and catalog-daily.js and are never copied to localStorage, which
    is too small for them. Negative timestamps keep them in order below your own.
    Editing one saves a copy under the same id; deleting one records its id. */
-const CATALOG = (window.PROMPT_CATALOG || [])
+const CATALOG = [...(window.PROMPT_CATALOG_DAILY || []), ...(window.PROMPT_CATALOG || [])]
   .map((raw, i) => normalizePrompt({ ...raw, updatedAt: -1 - i }))
   .filter(Boolean);
 const CATALOG_SET = new Set(CATALOG);
@@ -1025,7 +1029,7 @@ function deletePrompt(id) {
 /* ============================================================
    Export / import
    ============================================================ */
-/** Exports your own and edited prompts. The built-in ones travel in catalog.js. */
+/** Exports your own and edited prompts. The built-in ones come with the site. */
 function exportLibrary() {
   const own = state.prompts.filter(isOwn);
   const data = {
@@ -1041,7 +1045,7 @@ function exportLibrary() {
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10000);
   showToast(`Exported ${own.length} of your own ${own.length === 1 ? "prompt" : "prompts"}` +
-    (CATALOG.length ? ". Built-in prompts stay in catalog.js." : ""));
+    (CATALOG.length ? ". Built-in prompts come with the site." : ""));
 }
 
 /**
@@ -1180,8 +1184,18 @@ window.addEventListener("storage", e => {
   if ([STORAGE_KEY, HIDDEN_KEY, USAGE_KEY].includes(e.key)) { state.prompts = loadPrompts(); render(); }
 });
 
+/** Say when the daily update last added prompts, and how many. */
+function renderDailyNote() {
+  const latest = Math.max(0, ...CATALOG.map(p => p.createdAt));
+  if (!latest) return;
+  const count = CATALOG.filter(p => p.createdAt === latest).length;
+  $("daily").textContent = `Daily update: ${count} new ${count === 1 ? "prompt" : "prompts"} added ${formatDate(latest)}`;
+  $("daily").hidden = false;
+}
+
 applyTheme(document.documentElement.dataset.theme);
 render();
+renderDailyNote();
 </script>
 </body>
 </html>

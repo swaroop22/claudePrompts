@@ -1,0 +1,60 @@
+name: Add new prompts daily
+
+on:
+  schedule:
+    - cron: "23 6 * * *" # every day at 06:23 UTC
+  workflow_dispatch: # adds a "Run workflow" button on the Actions tab
+    inputs:
+      limit:
+        description: Most prompts to add (1-50)
+        default: "10"
+
+permissions:
+  contents: write # commit the new prompts
+  pages: write # republish the site
+
+concurrency:
+  group: daily-prompts
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Test the updater
+        run: python3 -m unittest discover -s scripts -v
+
+      - name: Find new prompts
+        env:
+          LIMIT: ${{ inputs.limit || '10' }}
+        run: python3 scripts/update_prompts.py --limit "$LIMIT"
+
+      - name: Check the result loads
+        run: |
+          node -e '
+            globalThis.window = {};
+            require("./catalog.js"); require("./catalog-daily.js");
+            const all = [...window.PROMPT_CATALOG_DAILY, ...window.PROMPT_CATALOG];
+            if (new Set(all.map(p => p.id)).size !== all.length) throw new Error("Duplicate ids");
+            if (!all.every(p => p.id && p.title && p.content && p.platform)) throw new Error("Incomplete prompt");
+            console.log(all.length + " built-in prompts");
+          '
+
+      - name: Save and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git add catalog-daily.js
+          if git diff --cached --quiet; then
+            echo "Nothing new today"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Add daily prompts"
+          git pull --rebase
+          git push
+          # Pushes made by a workflow don't republish a branch-based site, so ask for it.
+          gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds"

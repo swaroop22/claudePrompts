@@ -1,0 +1,2 @@
+# Prompt ids the daily update must never add, one per line.
+# Find an id in catalog-daily.js, for example: prompts-chat/some-title

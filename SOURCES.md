@@ -29,6 +29,10 @@
 
 Changes made: multi-step prompts were joined into one entry, line breaks were tidied, some titles were shortened, and `${name:default}` placeholders were rewritten as `[name: default]`. None of these sources endorse this library.
 
+## Daily additions
+
+`catalog-daily.js` grows every day through `.github/workflows/daily-prompts.yml`, which adds up to 10 prompts from prompts.chat, IntelCue and Awesome Muse Connectors. They pass automatic filters but nobody reviews them first. To remove one for good, delete it from `catalog-daily.js` and add its id to `scripts/blocked.txt`.
+
 ## MIT License
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
